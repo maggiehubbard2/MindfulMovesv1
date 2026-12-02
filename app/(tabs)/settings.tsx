@@ -10,7 +10,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 const presetPalette = [
@@ -31,6 +31,95 @@ const presetPalette = [
   '#D55F5C',
   '#9AC85D',
 ];
+
+const SETTINGS_ICON_SIZE = 24;
+const SETTINGS_LABEL_GAP = 12;
+const ACCENT_SWATCH_MAX = 40;
+const ACCENT_SWATCH_GAP = 8;
+const ACCENT_SWATCH_MIN_GAP = 4;
+const ACCENT_LABEL_TEXT_ESTIMATE = 104;
+
+function estimateAccentSwatchContainerWidth(windowWidth: number) {
+  const horizontalChrome = 16 * 2 + 16 * 2;
+  const labelWidth = SETTINGS_ICON_SIZE + SETTINGS_LABEL_GAP + ACCENT_LABEL_TEXT_ESTIMATE;
+  return Math.max(0, windowWidth - horizontalChrome - labelWidth - SETTINGS_LABEL_GAP);
+}
+
+function fitAccentSwatches(containerWidth: number, count: number) {
+  if (containerWidth <= 0 || count <= 0) {
+    return { size: ACCENT_SWATCH_MAX, gap: ACCENT_SWATCH_GAP };
+  }
+
+  const gaps = Math.max(0, count - 1);
+  const fullWidth = ACCENT_SWATCH_MAX * count + ACCENT_SWATCH_GAP * gaps;
+  if (containerWidth >= fullWidth) {
+    return { size: ACCENT_SWATCH_MAX, gap: ACCENT_SWATCH_GAP };
+  }
+
+  const gapAtFullSize =
+    gaps === 0 ? ACCENT_SWATCH_GAP : (containerWidth - ACCENT_SWATCH_MAX * count) / gaps;
+  if (gapAtFullSize >= ACCENT_SWATCH_MIN_GAP) {
+    return { size: ACCENT_SWATCH_MAX, gap: Math.floor(gapAtFullSize) };
+  }
+
+  const size = Math.floor((containerWidth - ACCENT_SWATCH_MIN_GAP * gaps) / count);
+  return { size: Math.max(1, size), gap: ACCENT_SWATCH_MIN_GAP };
+}
+
+function getAccentSwatchMetrics(size: number, gap: number) {
+  const full = size >= ACCENT_SWATCH_MAX;
+  const scale = size / ACCENT_SWATCH_MAX;
+  const inner = Math.round(32 * scale);
+  const customInner = Math.round(18 * scale);
+  const ring = Math.round(28 * scale);
+  const horizontalHitSlop = Math.max(0, Math.min((ACCENT_SWATCH_MAX - size) / 2, gap / 2));
+  const verticalHitSlop = Math.max(0, (ACCENT_SWATCH_MAX - size) / 2);
+
+  return {
+    frame: {
+      width: size,
+      height: size,
+      borderRadius: size / 2,
+    },
+    presetInner: full
+      ? undefined
+      : { width: inner, height: inner, borderRadius: inner / 2 },
+    customOuter: full
+      ? undefined
+      : { width: inner, height: inner, borderRadius: inner / 2 },
+    customInner: full
+      ? undefined
+      : { width: customInner, height: customInner, borderRadius: customInner / 2 },
+    ring: full
+      ? undefined
+      : {
+          width: ring,
+          height: ring,
+          borderRadius: ring / 2,
+          top: (inner - ring) / 2,
+          left: (inner - ring) / 2,
+        },
+    badge: full
+      ? undefined
+      : {
+          padding: Math.max(2, Math.round(4 * scale)),
+          right: Math.round(-4 * scale),
+          bottom: Math.round(-4 * scale),
+        },
+    check: full ? 16 : Math.max(10, Math.round(16 * scale)),
+    lock: full ? 12 : Math.max(8, Math.round(12 * scale)),
+    customCheck: full ? 14 : Math.max(10, Math.round(14 * scale)),
+    hitSlop:
+      horizontalHitSlop > 0 || verticalHitSlop > 0
+        ? {
+            top: verticalHitSlop,
+            bottom: verticalHitSlop,
+            left: horizontalHitSlop,
+            right: horizontalHitSlop,
+          }
+        : undefined,
+  };
+}
 
 const normalizeHex = (hex: string) => {
   let value = hex.trim();
@@ -72,6 +161,8 @@ export default function SettingsScreen() {
   const [showColorPicker, setShowColorPicker] = useState(false);
   const [tempCustomColor, setTempCustomColor] = useState(customAccentColor);
   const [hexInput, setHexInput] = useState(customAccentColor);
+  const [accentSwatchRowWidth, setAccentSwatchRowWidth] = useState(0);
+  const { width: windowWidth } = useWindowDimensions();
 
   useEffect(() => {
     if (openSubscriptionParam !== '1') return;
@@ -152,6 +243,14 @@ export default function SettingsScreen() {
     },
   ];
 
+  const accentSwatchContainerWidth =
+    accentSwatchRowWidth || estimateAccentSwatchContainerWidth(windowWidth);
+  const { size: swatchSize, gap: swatchGap } = fitAccentSwatches(
+    accentSwatchContainerWidth,
+    accentColorOptions.length,
+  );
+  const swatchMetrics = getAccentSwatchMetrics(swatchSize, swatchGap);
+
   const handleOpenColorPicker = async () => {
     if (!hasUnlimitedColors) {
       const unlocked = await presentPaywallIfNeeded();
@@ -209,12 +308,23 @@ export default function SettingsScreen() {
             />
           </View>
 
-          <View style={[styles.settingItem, { borderBottomColor: colors.border }]}>
-            <View style={styles.settingInfo}>
-              <Ionicons name="color-palette-outline" size={24} color={colors.text} />
-              <Text style={[styles.settingText, { color: colors.text }]}>Accent Color</Text>
+          <View style={[styles.settingItem, styles.accentSettingItem, { borderBottomColor: colors.border }]}>
+            <View style={styles.accentLabelRow}>
+              <View style={styles.settingIconSlot}>
+                <Ionicons name="color-palette-outline" size={SETTINGS_ICON_SIZE} color={colors.text} />
+              </View>
+              <Text style={[styles.settingText, styles.accentLabel, { color: colors.text }]} numberOfLines={1}>
+                Accent Color
+              </Text>
             </View>
-            <View style={styles.colorOptions}>
+            <View
+              style={[styles.colorOptions, { gap: swatchGap }]}
+              onLayout={(event) => {
+                const next = Math.round(event.nativeEvent.layout.width);
+                if (next <= 0) return;
+                setAccentSwatchRowWidth((current) => (current === next ? current : next));
+              }}
+            >
               {accentColorOptions.map((option) => {
                 const isActive = accentColor === option.value;
                 const isLocked = !hasUnlimitedColors && !isFreeAccentColor(option.value);
@@ -223,14 +333,16 @@ export default function SettingsScreen() {
                     key={option.value}
                     style={[
                       styles.colorOption,
+                      swatchMetrics.frame,
                       { borderColor: isActive ? colors.primary : colors.border },
                     ]}
+                    hitSlop={swatchMetrics.hitSlop}
                     onPress={() => {
                       void handleSelectAccentOption(option.value);
                     }}
                   >
                     {option.isCustom ? (
-                      <View style={styles.customSwatchOuter}>
+                      <View style={[styles.customSwatchOuter, swatchMetrics.customOuter]}>
                         <LinearGradient
                           colors={[
                             '#FF3B30',
@@ -245,22 +357,23 @@ export default function SettingsScreen() {
                           ]}
                           start={{ x: 0, y: 0 }}
                           end={{ x: 1, y: 1 }}
-                          style={styles.colorWheelRing}
+                          style={[styles.colorWheelRing, swatchMetrics.ring]}
                         />
                         <View
                           style={[
                             styles.customSwatchInner,
+                            swatchMetrics.customInner,
                             { backgroundColor: option.color },
                           ]}
                         />
                         {isActive && (
-                          <View style={styles.customCheckBadge}>
-                            <Ionicons name="checkmark" size={14} color="#FFFFFF" />
+                          <View style={[styles.customCheckBadge, swatchMetrics.badge]}>
+                            <Ionicons name="checkmark" size={swatchMetrics.customCheck} color="#FFFFFF" />
                           </View>
                         )}
                         {isLocked && (
-                          <View style={styles.customCheckBadge}>
-                            <Ionicons name="lock-closed" size={12} color="#FFFFFF" />
+                          <View style={[styles.customCheckBadge, swatchMetrics.badge]}>
+                            <Ionicons name="lock-closed" size={swatchMetrics.lock} color="#FFFFFF" />
                           </View>
                         )}
                       </View>
@@ -268,14 +381,15 @@ export default function SettingsScreen() {
                       <View
                       style={[
                         styles.presetSwatchInner,
+                        swatchMetrics.presetInner,
                         { backgroundColor: option.color },
                       ]}
                       >
                         {isActive && (
-                          <Ionicons name="checkmark" size={16} color="#FFFFFF" />
+                          <Ionicons name="checkmark" size={swatchMetrics.check} color="#FFFFFF" />
                         )}
                         {isLocked && !isActive && (
-                          <Ionicons name="lock-closed" size={12} color="#FFFFFF" />
+                          <Ionicons name="lock-closed" size={swatchMetrics.lock} color="#FFFFFF" />
                         )}
                       </View>
                     )}
@@ -293,15 +407,24 @@ export default function SettingsScreen() {
             style={[styles.settingItem, { backgroundColor: colors.card }]}
             onPress={() => setShowSubscriptionModal(true)}
           >
-            <View style={styles.settingInfo}>
-              <Ionicons
-                name={isPro ? 'diamond' : 'diamond-outline'}
-                size={24}
-                color={colors.primary}
-              />
-              <View style={styles.userInfo}>
-                <Text style={[styles.settingText, { color: colors.text }]}>Subscription</Text>
-                <Text style={[styles.userEmail, { color: colors.secondary }]}>
+            <View style={styles.settingLeading}>
+              <View style={styles.settingIconSlot}>
+                <Ionicons
+                  name={isPro ? 'diamond' : 'diamond-outline'}
+                  size={SETTINGS_ICON_SIZE}
+                  color={colors.primary}
+                />
+              </View>
+              <View style={styles.settingTextColumn}>
+                <Text
+                  style={[styles.settingText, styles.settingPrimaryLabel, { color: colors.text }]}
+                  numberOfLines={1}
+                >
+                  Subscription
+                </Text>
+                <Text
+                  style={[styles.userEmail, styles.settingSecondaryText, { color: colors.secondary }]}
+                >
                   {subscriptionStatusLabel}
                 </Text>
               </View>
@@ -316,13 +439,20 @@ export default function SettingsScreen() {
             style={[styles.settingItem, { backgroundColor: colors.card }]}
             onPress={() => router.push('/editprofile')}
           >
-            <View style={styles.settingInfo}>
-              <Ionicons name="person-outline" size={24} color={colors.text} />
-              <View style={styles.userInfo}>
-                <Text style={[styles.settingText, { color: colors.text }]}>
+            <View style={styles.settingLeading}>
+              <View style={styles.settingIconSlot}>
+                <Ionicons name="person-outline" size={SETTINGS_ICON_SIZE} color={colors.text} />
+              </View>
+              <View style={styles.settingTextColumn}>
+                <Text
+                  style={[styles.settingText, styles.settingPrimaryLabel, { color: colors.text }]}
+                  numberOfLines={1}
+                >
                   {userProfile?.firstName || user?.email || 'User'}
                 </Text>
-                <Text style={[styles.userEmail, { color: colors.secondary }]}>{user?.email}</Text>
+                <Text style={[styles.userEmail, styles.settingSecondaryText, { color: colors.secondary }]}>
+                  {user?.email}
+                </Text>
               </View>
             </View>
             <Ionicons name="chevron-forward" size={20} color={colors.secondary} />
@@ -667,7 +797,46 @@ const styles = StyleSheet.create({
   },
   settingText: {
     fontSize: 16,
-    marginLeft: 12,
+    marginLeft: SETTINGS_LABEL_GAP,
+  },
+  settingLeading: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: SETTINGS_LABEL_GAP,
+    marginRight: 16,
+  },
+  settingIconSlot: {
+    width: SETTINGS_ICON_SIZE,
+    height: SETTINGS_ICON_SIZE,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  settingTextColumn: {
+    flex: 1,
+    minWidth: 0,
+  },
+  settingPrimaryLabel: {
+    marginLeft: 0,
+    lineHeight: SETTINGS_ICON_SIZE,
+    includeFontPadding: false,
+  },
+  settingSecondaryText: {
+    marginLeft: 0,
+  },
+  accentSettingItem: {
+    gap: SETTINGS_LABEL_GAP,
+  },
+  accentLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexShrink: 0,
+    gap: SETTINGS_LABEL_GAP,
+  },
+  accentLabel: {
+    flexShrink: 1,
+    marginLeft: 0,
   },
   settingValue: {
     fontSize: 16,
@@ -695,13 +864,18 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   colorOptions: {
+    flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
-    gap: 8,
+    flexWrap: 'nowrap',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: ACCENT_SWATCH_GAP,
   },
   colorOption: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: ACCENT_SWATCH_MAX,
+    height: ACCENT_SWATCH_MAX,
+    borderRadius: ACCENT_SWATCH_MAX / 2,
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1,
