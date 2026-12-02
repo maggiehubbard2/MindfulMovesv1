@@ -2,8 +2,8 @@ import DailyHabitList from '@/components/DailyHabitList';
 import DashboardSkeleton from '@/components/DashboardSkeleton';
 import ReminderCard from '@/components/ReminderCard';
 import ShareStreakScreen from '@/components/ShareStreakScreen';
-import WelcomeBackCard from '@/components/WelcomeBackCard';
 import WeeklyCalendar from '@/components/WeeklyCalendar';
+import WelcomeBackCard from '@/components/WelcomeBackCard';
 import { useAuth } from '@/context/AuthContext';
 import { useHabits } from '@/context/HabitsContext';
 import { useTheme } from '@/context/ThemeContext';
@@ -159,16 +159,12 @@ export default function DashboardScreen() {
           {/* Header with Greeting and Profile */}
           <View style={styles.topHeader}>
             <View style={styles.greetingContainer}>
-              <Text style={[styles.greeting, { color: colors.text }]}>
-              {greeting}, {userProfile?.firstName || 'there'}
-              {!isDemoMode() && (
-                userProfile?.isAdmin ? (
+                <Text style={[styles.greeting, { color: colors.text }]}>
+                {greeting}, {userProfile?.firstName || 'there'}
+                {!isDemoMode() && userProfile?.isAdmin && (
                   <Text style={styles.adminTag}> (admin)</Text>
-                ) : (
-                  <Text style={styles.betaTag}> (beta)</Text>
-                )
-              )}
-            </Text>
+                )}
+              </Text>
               <Text style={[styles.dateText, { color: colors.secondary }]}>
                 {formattedDate}
               </Text>
@@ -261,12 +257,6 @@ const styles = StyleSheet.create({
   adminTag: {
   fontSize: 10,        
   color: 'red',
-  marginLeft: 4,       
-  fontWeight: '600',
-  },
-  betaTag: {
-  fontSize: 10,        
-  color: 'blue',
   marginLeft: 4,       
   fontWeight: '600',
   },
