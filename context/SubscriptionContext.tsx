@@ -3,6 +3,7 @@ import {
   REVENUECAT_ANDROID_API_KEY,
   REVENUECAT_IOS_API_KEY,
 } from '@/config/revenuecat';
+import { hasProAccess } from '@/config/subscription';
 import { supabase } from '@/config/supabase';
 import { useAuth } from '@/context/AuthContext';
 import { router } from 'expo-router';
@@ -34,6 +35,8 @@ interface SubscriptionContextType {
    */
   identifiedUserId: string | null;
   isPro: boolean;
+  /** Latest Pro flag, including a receipt sync that has not re-rendered yet. */
+  hasProAccessNow: () => boolean;
   customerInfo: CustomerInfo | null;
   offerings: PurchasesOfferings | null;
   entitlementId: string;
@@ -47,9 +50,37 @@ interface SubscriptionContextType {
 
 const SubscriptionContext = createContext<SubscriptionContextType | undefined>(undefined);
 
-function hasProEntitlement(info: CustomerInfo | null): boolean {
+function customerHasProAccess(info: CustomerInfo | null): boolean {
   if (!info) return false;
-  return typeof info.entitlements.active[ENTITLEMENT_ID] !== 'undefined';
+  return hasProAccess({
+    activeEntitlementIds: Object.keys(info.entitlements.active),
+    activeSubscriptions: info.activeSubscriptions,
+    purchasedProductIds: info.allPurchasedProductIdentifiers,
+  });
+}
+
+function isStaleCustomerInfo(next: CustomerInfo, current: CustomerInfo | null): boolean {
+  if (!current?.requestDate || !next.requestDate) return false;
+  const nextTime = Date.parse(next.requestDate);
+  const currentTime = Date.parse(current.requestDate);
+  if (Number.isNaN(nextTime) || Number.isNaN(currentTime)) return false;
+  return nextTime < currentTime;
+}
+
+function isPurchaseCancelled(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const code = 'code' in error ? String((error as PurchasesError).code) : '';
+  if (code === Purchases.PURCHASES_ERROR_CODE.PURCHASE_CANCELLED_ERROR) return true;
+  const message = getErrorMessage(error).toLowerCase();
+  return message.includes('cancelled') || message.includes('canceled');
+}
+
+function isAlreadyPurchased(error: unknown): boolean {
+  if (!error || typeof error !== 'object' || !('code' in error)) return false;
+  return (
+    String((error as PurchasesError).code) ===
+    Purchases.PURCHASES_ERROR_CODE.PRODUCT_ALREADY_PURCHASED_ERROR
+  );
 }
 
 function getErrorMessage(error: unknown): string {
@@ -87,7 +118,7 @@ async function persistPremiumFromCustomerInfo(
   refreshUserProfile: () => Promise<void>,
   stillCurrent: () => boolean
 ) {
-  const isPremium = hasProEntitlement(info);
+  const isPremium = customerHasProAccess(info);
   const { data, error: readError } = await supabase
     .from('users')
     .select('is_premium, is_admin')
@@ -135,12 +166,30 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
   const [offerings, setOfferings] = useState<PurchasesOfferings | null>(null);
   const configuredRef = useRef(false);
   const lastAppUserIdRef = useRef<string | null>(null);
+  const customerInfoRef = useRef<CustomerInfo | null>(null);
+  const isProRef = useRef(false);
   const premiumSyncChain = useRef(Promise.resolve());
+  const syncInFlightRef = useRef<Promise<CustomerInfo | null> | null>(null);
+  /** User whose launch receipt sync already ran. Prevents a sync on every identity effect rerun. */
+  const receiptSyncedForUserRef = useRef<string | null>(null);
+  /** Ignore customer-info callbacks until this account's receipt sync has been applied. */
+  const premiumPersistReadyForUserRef = useRef<string | null>(null);
+  const acceptedOriginalAppUserIdRef = useRef<string | null>(null);
   const refreshUserProfileRef = useRef(refreshUserProfile);
   refreshUserProfileRef.current = refreshUserProfile;
   const authUserId = user?.id ?? null;
   const authUserIdRef = useRef(authUserId);
   authUserIdRef.current = authUserId;
+
+  const applyCustomerInfo = useCallback((info: CustomerInfo | null): boolean => {
+    if (info && isStaleCustomerInfo(info, customerInfoRef.current)) return false;
+    customerInfoRef.current = info;
+    isProRef.current = customerHasProAccess(info);
+    setCustomerInfo(info);
+    return true;
+  }, []);
+
+  const hasProAccessNow = useCallback(() => isProRef.current, []);
 
   const syncPremiumColumn = useCallback((userId: string, info: CustomerInfo) => {
     premiumSyncChain.current = premiumSyncChain.current
@@ -165,6 +214,13 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
   if (authUserId !== trackedAuthUserId) {
     setTrackedAuthUserId(authUserId);
     setIdentifiedUserId(null);
+    customerInfoRef.current = null;
+    isProRef.current = false;
+    premiumPersistReadyForUserRef.current = null;
+    acceptedOriginalAppUserIdRef.current = null;
+    if (receiptSyncedForUserRef.current !== authUserId) {
+      receiptSyncedForUserRef.current = null;
+    }
     setCustomerInfo(null);
     setIsLoading(true);
   }
@@ -172,15 +228,53 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
   const refreshCustomerInfo = useCallback(async (): Promise<CustomerInfo | null> => {
     try {
       const info = await Purchases.getCustomerInfo();
-      setCustomerInfo(info);
-      return info;
+      applyCustomerInfo(info);
+      return customerInfoRef.current;
     } catch (error) {
       if (__DEV__) {
         console.warn('[RevenueCat] getCustomerInfo failed:', getErrorMessage(error));
       }
-      return null;
+      return customerInfoRef.current;
     }
-  }, []);
+  }, [applyCustomerInfo]);
+
+  const syncStoreReceipt = useCallback(async (): Promise<CustomerInfo | null> => {
+    if (syncInFlightRef.current) return syncInFlightRef.current;
+
+    const run = (async () => {
+      const userIdAtStart = authUserIdRef.current;
+      try {
+        const { customerInfo: info } = await Purchases.syncPurchasesForResult();
+        if (authUserIdRef.current !== userIdAtStart) return customerInfoRef.current;
+        applyCustomerInfo(info);
+        if (userIdAtStart && premiumPersistReadyForUserRef.current === userIdAtStart) {
+          syncPremiumColumn(userIdAtStart, info);
+        }
+        if (
+          __DEV__ &&
+          !customerHasProAccess(info) &&
+          info.allPurchasedProductIdentifiers.length > 0
+        ) {
+          console.warn('[RevenueCat] Receipt synced but Pro is still locked', {
+            entitlements: Object.keys(info.entitlements.active),
+            activeSubscriptions: info.activeSubscriptions,
+            products: info.allPurchasedProductIdentifiers,
+          });
+        }
+        return customerInfoRef.current;
+      } catch (error) {
+        if (__DEV__) {
+          console.warn('[RevenueCat] syncPurchases failed:', getErrorMessage(error));
+        }
+        return customerInfoRef.current;
+      } finally {
+        syncInFlightRef.current = null;
+      }
+    })();
+
+    syncInFlightRef.current = run;
+    return run;
+  }, [applyCustomerInfo, syncPremiumColumn]);
 
   const refreshOfferings = useCallback(async () => {
     try {
@@ -195,9 +289,10 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
     }
   }, []);
 
-  // Configure SDK once
+  // Configure SDK once, after auth hydration, so a cold start uses this account
+  // instead of an anonymous RevenueCat customer.
   useEffect(() => {
-    if (configuredRef.current) return;
+    if (!authReady || configuredRef.current) return;
     if (Platform.OS !== 'ios' && Platform.OS !== 'android') {
       setIsLoading(false);
       return;
@@ -209,27 +304,32 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
 
         const apiKey =
           Platform.OS === 'ios' ? REVENUECAT_IOS_API_KEY : REVENUECAT_ANDROID_API_KEY;
+        const appUserID = authUserIdRef.current;
 
-        Purchases.configure({ apiKey });
+        Purchases.configure({ apiKey, appUserID });
+        if (appUserID) lastAppUserIdRef.current = appUserID;
         configuredRef.current = true;
         setIsConfigured(true);
 
         Purchases.addCustomerInfoUpdateListener((info) => {
-          setCustomerInfo(info);
           const userId = lastAppUserIdRef.current;
+          if (userId && premiumPersistReadyForUserRef.current !== userId) return;
+          const acceptedId = acceptedOriginalAppUserIdRef.current;
+          if (acceptedId && info.originalAppUserId !== acceptedId) return;
+
+          if (!applyCustomerInfo(info)) return;
           if (userId && userId === authUserIdRef.current) {
             syncPremiumColumn(userId, info);
           }
         });
       } catch (error) {
         console.error('[RevenueCat] configure failed:', getErrorMessage(error));
-      } finally {
         setIsLoading(false);
       }
     };
 
     void configure();
-  }, [syncPremiumColumn]);
+  }, [authReady, applyCustomerInfo, syncPremiumColumn]);
 
   // Identify user with Supabase id; reset on logout
   useEffect(() => {
@@ -250,25 +350,42 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
         setIsLoading(true);
 
         if (authUserId) {
+          let info: CustomerInfo | null = null;
           if (lastAppUserIdRef.current !== authUserId) {
-            const { customerInfo: info } = await Purchases.logIn(authUserId);
+            const loggedIn = await Purchases.logIn(authUserId);
             if (cancelled) return;
             lastAppUserIdRef.current = authUserId;
-            setCustomerInfo(info);
-            syncPremiumColumn(authUserId, info);
+            info = loggedIn.customerInfo;
           } else {
-            const info = await refreshCustomerInfo();
-            if (cancelled || !info) return;
-            syncPremiumColumn(authUserId, info);
+            info = await refreshCustomerInfo();
+            if (cancelled) return;
           }
-          if (cancelled) return;
+
+          // Apple can already show "You're currently subscribed" while this
+          // RevenueCat customer has no entitlement. Post the device receipt
+          // before treating the account as free, once per account per launch.
+          if ((!info || !customerHasProAccess(info)) && receiptSyncedForUserRef.current !== authUserId) {
+            const synced = await syncStoreReceipt();
+            if (cancelled) return;
+            receiptSyncedForUserRef.current = authUserId;
+            if (synced) info = synced;
+          }
+
+          if (cancelled || !info) return;
+          acceptedOriginalAppUserIdRef.current = info.originalAppUserId;
+          applyCustomerInfo(info);
+          premiumPersistReadyForUserRef.current = authUserId;
+          syncPremiumColumn(authUserId, customerInfoRef.current ?? info);
           setIdentifiedUserId(authUserId);
           await refreshOfferings();
         } else if (lastAppUserIdRef.current) {
           lastAppUserIdRef.current = null;
+          premiumPersistReadyForUserRef.current = null;
+          acceptedOriginalAppUserIdRef.current = null;
+          receiptSyncedForUserRef.current = null;
           const info = await Purchases.logOut();
           if (cancelled) return;
-          setCustomerInfo(info);
+          applyCustomerInfo(info);
           setIdentifiedUserId(null);
           setOfferings(null);
         } else {
@@ -288,7 +405,29 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
     return () => {
       cancelled = true;
     };
-  }, [authReady, isConfigured, authUserId, refreshCustomerInfo, refreshOfferings, syncPremiumColumn]);
+  }, [
+    authReady,
+    isConfigured,
+    authUserId,
+    applyCustomerInfo,
+    refreshCustomerInfo,
+    refreshOfferings,
+    syncPremiumColumn,
+    syncStoreReceipt,
+  ]);
+
+  const resolveAccessAfterStoreSheet = useCallback(async (): Promise<boolean> => {
+    let info = await refreshCustomerInfo();
+    if (customerHasProAccess(info)) return true;
+
+    // The sheet the user just closed may be Apple's "You're currently subscribed"
+    // dialog. The launch sync can have finished before that receipt was posted.
+    if (syncInFlightRef.current) await syncInFlightRef.current;
+    if (customerHasProAccess(customerInfoRef.current)) return true;
+
+    info = await syncStoreReceipt();
+    return customerHasProAccess(info);
+  }, [refreshCustomerInfo, syncStoreReceipt]);
 
   const presentPaywall = useCallback(async (): Promise<boolean> => {
     if (!isConfigured) {
@@ -297,29 +436,33 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
     }
 
     try {
+      if (syncInFlightRef.current) await syncInFlightRef.current;
+      if (customerHasProAccess(customerInfoRef.current)) return true;
+
       const result = await RevenueCatUI.presentPaywall({
         displayCloseButton: true,
       });
 
-      await refreshCustomerInfo();
+      if (await resolveAccessAfterStoreSheet()) return true;
+      const unlocked = result === PAYWALL_RESULT.PURCHASED || result === PAYWALL_RESULT.RESTORED;
+      if (unlocked) isProRef.current = true;
 
-      switch (result) {
-        case PAYWALL_RESULT.PURCHASED:
-        case PAYWALL_RESULT.RESTORED:
-          return true;
-        case PAYWALL_RESULT.CANCELLED:
-        case PAYWALL_RESULT.NOT_PRESENTED:
-          return false;
-        case PAYWALL_RESULT.ERROR:
-        default:
-          Alert.alert('Purchase error', 'Could not complete the purchase. Please try again.');
-          return false;
+      if (!unlocked && result === PAYWALL_RESULT.ERROR) {
+        Alert.alert(
+          'Purchase error',
+          'Could not unlock Pro. If you already subscribed, try Restore purchases.'
+        );
       }
+      return unlocked;
     } catch (error) {
+      if (isAlreadyPurchased(error) && (await resolveAccessAfterStoreSheet())) {
+        return true;
+      }
+      if (isPurchaseCancelled(error)) return false;
       Alert.alert('Purchase error', getErrorMessage(error));
       return false;
     }
-  }, [isConfigured, refreshCustomerInfo]);
+  }, [isConfigured, resolveAccessAfterStoreSheet]);
 
   const presentPaywallIfNeeded = useCallback(async (): Promise<boolean> => {
     if (!isConfigured) {
@@ -328,22 +471,27 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
     }
 
     try {
+      if (syncInFlightRef.current) await syncInFlightRef.current;
+      if (customerHasProAccess(customerInfoRef.current)) return true;
+
       const result = await RevenueCatUI.presentPaywallIfNeeded({
         requiredEntitlementIdentifier: ENTITLEMENT_ID,
         displayCloseButton: true,
       });
 
-      const info = await refreshCustomerInfo();
-      if (hasProEntitlement(info)) {
+      if (await resolveAccessAfterStoreSheet()) return true;
+      const unlocked = result === PAYWALL_RESULT.PURCHASED || result === PAYWALL_RESULT.RESTORED;
+      if (unlocked) isProRef.current = true;
+      return unlocked;
+    } catch (error) {
+      if (isAlreadyPurchased(error) && (await resolveAccessAfterStoreSheet())) {
         return true;
       }
-
-      return result === PAYWALL_RESULT.PURCHASED || result === PAYWALL_RESULT.RESTORED;
-    } catch (error) {
+      if (isPurchaseCancelled(error)) return false;
       Alert.alert('Purchase error', getErrorMessage(error));
       return false;
     }
-  }, [isConfigured, refreshCustomerInfo]);
+  }, [isConfigured, resolveAccessAfterStoreSheet]);
 
   const presentCustomerCenter = useCallback(async (): Promise<void> => {
     if (!isConfigured) {
@@ -355,7 +503,9 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
       await RevenueCatUI.presentCustomerCenter({
         callbacks: {
           onRestoreCompleted: ({ customerInfo: info }) => {
-            setCustomerInfo(info);
+            applyCustomerInfo(info);
+            const userId = authUserIdRef.current;
+            if (userId) syncPremiumColumn(userId, info);
           },
           onRestoreFailed: ({ error }) => {
             Alert.alert('Restore failed', getErrorMessage(error));
@@ -366,7 +516,7 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
     } catch (error) {
       Alert.alert('Customer Center', getErrorMessage(error));
     }
-  }, [isConfigured, refreshCustomerInfo]);
+  }, [applyCustomerInfo, isConfigured, refreshCustomerInfo, syncPremiumColumn]);
 
   const restorePurchases = useCallback(async (): Promise<boolean> => {
     if (!isConfigured) {
@@ -376,9 +526,11 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
 
     try {
       const info = await Purchases.restorePurchases();
-      setCustomerInfo(info);
+      applyCustomerInfo(info);
+      const userId = authUserIdRef.current;
+      if (userId) syncPremiumColumn(userId, info);
 
-      if (hasProEntitlement(info)) {
+      if (customerHasProAccess(info)) {
         Alert.alert('Restored', 'Your Mindful Moves Pro access has been restored.');
         return true;
       }
@@ -389,7 +541,7 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
       Alert.alert('Restore failed', getErrorMessage(error));
       return false;
     }
-  }, [isConfigured]);
+  }, [applyCustomerInfo, isConfigured, syncPremiumColumn]);
 
   const purchasePackage = useCallback(
     async (pkg: PurchasesPackage): Promise<boolean> => {
@@ -397,18 +549,21 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
 
       try {
         const { customerInfo: info } = await Purchases.purchasePackage(pkg);
-        setCustomerInfo(info);
-        return hasProEntitlement(info);
+        applyCustomerInfo(info);
+        const userId = authUserIdRef.current;
+        if (userId) syncPremiumColumn(userId, info);
+        return customerHasProAccess(info);
       } catch (error) {
-        const message = getErrorMessage(error).toLowerCase();
-        if (message.includes('cancelled') || message.includes('canceled')) {
-          return false;
+        if (isPurchaseCancelled(error)) return false;
+        if (isAlreadyPurchased(error)) {
+          const info = await syncStoreReceipt();
+          return customerHasProAccess(info);
         }
         Alert.alert('Purchase failed', getErrorMessage(error));
         return false;
       }
     },
-    [isConfigured]
+    [applyCustomerInfo, isConfigured, syncPremiumColumn, syncStoreReceipt]
   );
 
   const value = useMemo<SubscriptionContextType>(
@@ -416,7 +571,8 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
       isConfigured,
       isLoading,
       identifiedUserId,
-      isPro: hasProEntitlement(customerInfo),
+      isPro: customerHasProAccess(customerInfo),
+      hasProAccessNow,
       customerInfo,
       offerings,
       entitlementId: ENTITLEMENT_ID,
@@ -432,6 +588,7 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
       isLoading,
       identifiedUserId,
       customerInfo,
+      hasProAccessNow,
       offerings,
       refreshCustomerInfo,
       presentPaywall,
