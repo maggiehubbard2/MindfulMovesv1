@@ -1,5 +1,5 @@
 import { supabase } from '@/config/supabase';
-import { canAddHabit, FREE_HABIT_LIMIT } from '@/config/subscription';
+import { canAddHabit, HABIT_LIMIT_MESSAGE, HABIT_LIMIT_TITLE } from '@/config/subscription';
 import { useAuth } from '@/context/AuthContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { buildDemoHabits } from '@/utils/demoHabits';
@@ -52,7 +52,7 @@ export function HabitsProvider({ children }: { children: React.ReactNode }) {
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const [focusTodayNonce, setFocusTodayNonce] = useState(0);
   const { user, userProfile } = useAuth();
-  const { isPro } = useSubscription();
+  const { hasProAccessNow } = useSubscription();
   const hasHydratedRef = React.useRef(false);
 
   // Sync widget after habits are hydrated (skip empty pre-load state)
@@ -368,11 +368,8 @@ export function HabitsProvider({ children }: { children: React.ReactNode }) {
     }
 
     const isAdmin = userProfile?.isAdmin === true;
-    if (!canAddHabit(isPro, habits.length, isAdmin)) {
-      Alert.alert(
-        'Habit limit reached',
-        `Free accounts can track up to ${FREE_HABIT_LIMIT} habits. Upgrade to Pro for unlimited habits.`
-      );
+    if (!canAddHabit(hasProAccessNow(), habits.length, isAdmin)) {
+      Alert.alert(HABIT_LIMIT_TITLE, HABIT_LIMIT_MESSAGE);
       return;
     }
     
@@ -467,7 +464,7 @@ export function HabitsProvider({ children }: { children: React.ReactNode }) {
       if (!name) continue;
       const key = name.toLowerCase();
       if (seen.has(key)) continue;
-      if (!isDemoMode() && !canAddHabit(isPro, habits.length + accepted.length, isAdmin)) {
+      if (!isDemoMode() && !canAddHabit(hasProAccessNow(), habits.length + accepted.length, isAdmin)) {
         blockedByLimit = true;
         break;
       }
@@ -478,10 +475,7 @@ export function HabitsProvider({ children }: { children: React.ReactNode }) {
 
     if (accepted.length === 0) {
       if (blockedByLimit) {
-        Alert.alert(
-          'Habit limit reached',
-          `Free accounts can track up to ${FREE_HABIT_LIMIT} habits. Upgrade to Pro for unlimited habits.`,
-        );
+        Alert.alert(HABIT_LIMIT_TITLE, HABIT_LIMIT_MESSAGE);
       }
       return { added: 0, blockedByLimit };
     }

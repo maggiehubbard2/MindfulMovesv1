@@ -13,3 +13,30 @@ export function canAddHabit(isPro: boolean, habitCount: number, isAdmin = false)
   if (isPro || isAdmin) return true;
   return habitCount < FREE_HABIT_LIMIT;
 }
+
+export const HABIT_LIMIT_TITLE = 'Habit limit reached';
+
+export const HABIT_LIMIT_MESSAGE =
+  `Free accounts can track up to ${FREE_HABIT_LIMIT} habits. Upgrade to Premium for unlimited habits. ` +
+  'If you already subscribed, restore the purchase in Settings.';
+
+/**
+ * Pro access from a RevenueCat customer.
+ * A paid Apple subscription can exist before the named entitlement is attached,
+ * so an active subscription or a lifetime purchase counts too.
+ */
+export type ProAccessSnapshot = {
+  activeEntitlementIds: readonly string[];
+  activeSubscriptions: readonly string[];
+  purchasedProductIds: readonly string[];
+};
+
+export function hasProAccess(snapshot: ProAccessSnapshot | null | undefined): boolean {
+  if (!snapshot) return false;
+  if (snapshot.activeEntitlementIds.length > 0) return true;
+  if (snapshot.activeSubscriptions.length > 0) return true;
+  return snapshot.purchasedProductIds.some((id) => {
+    const normalized = id.toLowerCase();
+    return normalized === 'lifetime' || normalized.endsWith('.lifetime');
+  });
+}

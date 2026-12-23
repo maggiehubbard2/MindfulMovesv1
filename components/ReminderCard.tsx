@@ -80,8 +80,8 @@ export default function ReminderCard({ onSetReminder }: ReminderCardProps) {
         onPress={handleSetReminder}
         activeOpacity={0.8}
       >
-        <Ionicons name="notifications-outline" size={20} color="white" style={styles.buttonIcon} />
-        <Text style={styles.buttonText}>Turn on</Text>
+        <Ionicons name="notifications-outline" size={20} color={colors.onAccent} style={styles.buttonIcon} />
+        <Text style={[styles.buttonText, { color: colors.onAccent }]}>Turn on</Text>
       </TouchableOpacity>
     </View>
   );
@@ -170,7 +170,6 @@ const styles = StyleSheet.create({
     marginRight: 0,
   },
   buttonText: {
-    color: 'white',
     fontSize: 16,
     fontWeight: '600',
   },

@@ -1,3 +1,4 @@
+import { type } from '@/constants/typography';
 import { useHabits } from '@/context/HabitsContext';
 import { useTheme } from '@/context/ThemeContext';
 import { getWeekStartSunday } from '@/utils/date';
@@ -11,7 +12,7 @@ interface WeeklyCalendarProps {
 
 export default function WeeklyCalendar({ onDatePress }: WeeklyCalendarProps) {
   const { colors } = useTheme();
-  const { selectedDate, focusTodayNonce } = useHabits();
+  const { selectedDate, focusTodayNonce, goToToday } = useHabits();
   const [currentWeekStart, setCurrentWeekStart] = useState(() => getWeekStartSunday(new Date()));
 
   const getWeekDates = (weekStart: Date): Date[] => {
@@ -59,7 +60,13 @@ export default function WeeklyCalendar({ onDatePress }: WeeklyCalendarProps) {
   };
 
   const weekDates = getWeekDates(currentWeekStart);
-  const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const dayLetters = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+  const weekStart = weekDates[0];
+  const weekEnd = weekDates[6];
+  const weekRangeLabel =
+    weekStart.getMonth() === weekEnd.getMonth()
+      ? `${weekStart.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} to ${weekEnd.getDate()}`
+      : `${weekStart.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} to ${weekEnd.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
 
   return (
     <View style={[styles.container, { backgroundColor: colors.card }]}>
@@ -68,31 +75,47 @@ export default function WeeklyCalendar({ onDatePress }: WeeklyCalendarProps) {
           style={styles.navButton}
           onPress={() => navigateWeek('prev')}
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          accessibilityRole="button"
+          accessibilityLabel="Previous week"
         >
-          <Ionicons name="chevron-back" size={20} color={colors.primary} />
+          <Ionicons name="chevron-back" size={20} color={colors.textMuted} />
         </TouchableOpacity>
 
-        <TouchableOpacity
-          style={styles.weekTitleButton}
-          onPress={goToCurrentWeek}
-          hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
-        >
-          <Text style={[styles.weekTitle, { color: colors.text }]} numberOfLines={1}>
-            {weekDates[0].toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} -{' '}
-            {weekDates[6].toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
-          </Text>
-        </TouchableOpacity>
+        <View style={styles.weekTitleGroup}>
+          <TouchableOpacity
+            style={styles.weekTitleButton}
+            onPress={goToCurrentWeek}
+            hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+          >
+            <Text style={[type.monthName, { color: colors.text }]} numberOfLines={1}>
+              {weekRangeLabel}
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={goToToday}
+            accessibilityRole="button"
+            accessibilityLabel="Go to today"
+            style={styles.todayHit}
+          >
+            <View style={[styles.todayPill, { borderColor: colors.control }]}>
+              <Text style={[type.caption, { color: colors.text }]}>Today</Text>
+            </View>
+          </TouchableOpacity>
+        </View>
 
         <TouchableOpacity
           style={styles.navButton}
           onPress={() => navigateWeek('next')}
           disabled={!canNavigateForward}
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          accessibilityRole="button"
+          accessibilityLabel="Next week"
         >
           <Ionicons
             name="chevron-forward"
             size={20}
-            color={canNavigateForward ? colors.primary : colors.secondary}
+            color={colors.textMuted}
+            style={{ opacity: canNavigateForward ? 1 : 0.35 }}
           />
         </TouchableOpacity>
       </View>
@@ -102,7 +125,11 @@ export default function WeeklyCalendar({ onDatePress }: WeeklyCalendarProps) {
           const isTodayDate = isToday(date);
           const isSelectedDate =
             selectedDate && date.toDateString() === selectedDate.toDateString();
-          const dayName = dayNames[index];
+          const fullDateLabel = date.toLocaleDateString('en-US', {
+            weekday: 'long',
+            month: 'long',
+            day: 'numeric',
+          });
 
           return (
             <TouchableOpacity
@@ -110,26 +137,18 @@ export default function WeeklyCalendar({ onDatePress }: WeeklyCalendarProps) {
               style={styles.dayCell}
               onPress={() => onDatePress?.(date)}
               activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel={fullDateLabel}
             >
-              <Text
-                style={[
-                  styles.dayName,
-                  {
-                    color: isSelectedDate ? colors.text : colors.secondary,
-                    fontWeight: isTodayDate ? 'bold' : 'normal',
-                  },
-                ]}
-              >
-                {dayName}
+              <Text style={[type.caption, styles.dayName, { color: colors.textMuted }]}>
+                {dayLetters[index]}
               </Text>
 
               <View
                 style={[
                   styles.dayCircle,
                   {
-                    backgroundColor: isSelectedDate ? colors.primary : colors.card,
-                    borderColor: isTodayDate ? colors.primary : colors.border,
-                    borderWidth: isTodayDate ? 2 : 1,
+                    backgroundColor: isSelectedDate ? colors.primary : 'transparent',
                   },
                 ]}
               >
@@ -137,8 +156,14 @@ export default function WeeklyCalendar({ onDatePress }: WeeklyCalendarProps) {
                   style={[
                     styles.dayNumber,
                     {
-                      color: isSelectedDate ? 'white' : isTodayDate ? colors.primary : colors.text,
-                      fontWeight: isTodayDate ? 'bold' : 'normal',
+                      color: isSelectedDate
+                        ? colors.onAccent
+                        : isTodayDate
+                          ? colors.primary
+                          : colors.text,
+                      fontFamily: isTodayDate && !isSelectedDate
+                        ? 'DMSans_700Bold'
+                        : 'DMSans_600SemiBold',
                     },
                   ]}
                 >
@@ -155,41 +180,47 @@ export default function WeeklyCalendar({ onDatePress }: WeeklyCalendarProps) {
 
 const styles = StyleSheet.create({
   container: {
-    borderRadius: 12,
-    padding: 12,
-    marginHorizontal: 20,
+    borderRadius: 22,
+    paddingVertical: 14,
+    paddingHorizontal: 8,
+    marginHorizontal: 16,
     marginBottom: 20,
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 4,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 16,
-    paddingHorizontal: 4,
+    marginBottom: 12,
   },
   navButton: {
-    width: 36,
-    height: 36,
+    width: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 1,
   },
-  weekTitleButton: {
+  weekTitleGroup: {
     flex: 1,
+    flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 8,
+    justifyContent: 'center',
+    gap: 8,
   },
-  weekTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-    textAlign: 'center',
+  weekTitleButton: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 44,
+  },
+  todayHit: {
+    minHeight: 44,
+    justifyContent: 'center',
+  },
+  todayPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 99,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   weekGrid: {
     flexDirection: 'row',
@@ -198,23 +229,21 @@ const styles = StyleSheet.create({
   dayCell: {
     flex: 1,
     alignItems: 'center',
-    paddingVertical: 8,
-    paddingHorizontal: 4,
+    minHeight: 44,
+    paddingVertical: 4,
   },
   dayName: {
-    fontSize: 11,
     marginBottom: 8,
-    textTransform: 'uppercase',
   },
   dayCircle: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   dayNumber: {
     fontSize: 16,
+    lineHeight: 22,
   },
 });

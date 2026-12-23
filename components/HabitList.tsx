@@ -1,7 +1,8 @@
+import CheckCircle from '@/components/ui/CheckCircle';
+import { type } from '@/constants/typography';
 import { useTheme } from '@/context/ThemeContext';
 import { Ionicons } from '@expo/vector-icons';
 import { Link, router } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
 import React, { useCallback, useState } from 'react';
 import { SafeAreaView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import DraggableFlatList, {
@@ -75,31 +76,24 @@ function HabitItem({
         styles.habitItem,
         { 
           backgroundColor: colors.card,
-          opacity: isCompleted ? 0.5 : 1, // Reduce opacity for completed habits
         },
         isActive && styles.habitItemActive,
       ]}
     >
-      {/* Hamburger icon - visual indicator only, drag works via row long-press */}
-      {isEditable && (
-        <View style={styles.dragHandle}>
-          <Ionicons 
-            name="reorder-three-outline" 
-            size={24} 
-            color={isCompleted ? colors.secondary + '80' : colors.secondary} // Grey out for completed
-          />
-        </View>
-      )}
+      <CheckCircle
+        checked={isCompleted}
+        onPress={() => onToggleHabit(habit.id)}
+      />
 
       <View style={styles.habitInfo}>
         <View style={styles.habitDetails}>
           <Text 
             style={[
-              styles.habitName, 
+              type.habitName,
               { 
-                color: isCompleted ? colors.secondary : colors.text, // Muted text color for completed
+                color: isCompleted ? colors.textMuted : colors.text,
                 textDecorationLine: isCompleted ? 'line-through' : 'none',
-                textDecorationColor: colors.secondary, // Make strikethrough more visible
+                textDecorationColor: colors.textMuted,
               }
             ]}
           >
@@ -108,11 +102,8 @@ function HabitItem({
           {habit.description && (
             <Text 
               style={[
-                styles.descriptionText, 
-                { 
-                  color: isCompleted ? colors.secondary + 'CC' : colors.secondary, // More muted for completed
-                  opacity: isCompleted ? 0.7 : 1,
-                }
+                type.description,
+                { color: colors.textMuted }
               ]}
             >
               {habit.description}
@@ -127,27 +118,27 @@ function HabitItem({
           style={styles.editButton}
           onPress={handleEdit}
           activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel={`Edit ${habit.name}`}
         >
           <Ionicons 
             name="pencil-outline" 
             size={20} 
-            color={isCompleted ? colors.primary + '80' : colors.primary} // Grey out for completed
+            color={colors.textMuted}
           />
         </TouchableOpacity>
       )}
 
-      {/* Checkbox */}
-      <TouchableOpacity
-        style={[
-          styles.checkbox,
-          habit.completed && { backgroundColor: colors.primary }
-        ]}
-        onPress={() => onToggleHabit(habit.id)}
-      >
-        {habit.completed && (
-          <Ionicons name="checkmark" size={20} color="white" />
-        )}
-      </TouchableOpacity>
+      {/* Hamburger icon - visual indicator only, drag works via row long-press */}
+      {isEditable && (
+        <View style={styles.dragHandle}>
+          <Ionicons 
+            name="reorder-three-outline" 
+            size={24} 
+            color={colors.textMuted}
+          />
+        </View>
+      )}
     </TouchableOpacity>
   );
 
@@ -251,15 +242,15 @@ export default function HabitList({
     return (
       <View style={styles.emptyContainer}>
         <Ionicons name="flag" size={64} color={colors.primary} />
-        <Text style={[styles.emptyText, { color: colors.text }]}>
+        <Text style={[type.dateLine, styles.emptyText, { color: colors.text }]}>
           No habits yet. Add your first habit!
         </Text>
         <View style={{ height: 20 }} />
 
         <Link href="/addhabit" asChild>
           <TouchableOpacity style={[styles.addFirstButton, { backgroundColor: colors.primary }]}>
-            <Ionicons name="add" size={24} color="white" />
-            <Text style={styles.addFirstButtonText}>Add Your First Habit</Text>
+            <Ionicons name="add" size={24} color={colors.onAccent} />
+            <Text style={[type.rowLabel, { color: colors.onAccent, marginLeft: 8 }]}>Add Your First Habit</Text>
           </TouchableOpacity>
         </Link>
       </View>
@@ -269,7 +260,6 @@ export default function HabitList({
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.background }]}>
-        <StatusBar style="auto" />
         <View style={styles.container}>
           {isEditable && onReorderHabits ? (
             <DraggableFlatList
@@ -327,22 +317,16 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     marginTop: 16,
-    fontSize: 16,
     textAlign: 'center',
     opacity: 0.7,
   },
   addFirstButton: {
     flexDirection: 'row',
     alignItems: 'center',
+    minHeight: 44,
     paddingHorizontal: 20,
     paddingVertical: 12,
     borderRadius: 8,
-  },
-  addFirstButtonText: {
-    color: 'white',
-    fontSize: 16,
-    fontWeight: '600',
-    marginLeft: 8,
   },
   habitList: {
     paddingBottom: 16,
@@ -350,32 +334,19 @@ const styles = StyleSheet.create({
   habitItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 16,
+    minHeight: 64,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
     marginBottom: 8,
-    borderRadius: 12,
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 1,
-    },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
+    borderRadius: 18,
+    gap: 14,
   },
   habitItemActive: {
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    shadowOffset: {
-      width: 0,
-      height: 4,
-    },
-    elevation: 8,
     opacity: 0.95,
   },
   dragHandle: {
-    marginRight: 12,
-    padding: 4,
+    width: 44,
+    height: 44,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -383,37 +354,25 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
+    minWidth: 0,
   },
   habitDetails: {
     flex: 1,
-  },
-  habitName: {
-    fontSize: 16,
-    fontWeight: '600',
-    marginBottom: 4,
-  },
-  descriptionText: {
-    fontSize: 14,
-    marginBottom: 2,
+    minWidth: 0,
   },
   editButton: {
-    marginRight: 12,
-    padding: 8,
-  },
-  checkbox: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    borderWidth: 2,
-    borderColor: '#cfcfcf',
-    alignItems: 'center',
+    width: 44,
+    height: 44,
     justifyContent: 'center',
+    alignItems: 'center',
   },
   deleteAction: {
     justifyContent: 'center',
     alignItems: 'center',
+    alignSelf: 'stretch',
     width: 80,
-    borderRadius: 12,
+    minHeight: 64,
+    borderRadius: 18,
     marginBottom: 8,
   },
 });

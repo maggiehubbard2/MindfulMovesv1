@@ -1,68 +1,84 @@
+import { type } from '@/constants/typography';
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 
 interface ProgressCircleProps {
   percentage: number; // 0-100
   size?: number;
   strokeWidth?: number;
-  color?: string;
-  backgroundColor?: string;
+  trackColor: string;
+  progressColor: string;
+  fillColor?: string;
+  label?: string | number;
+  labelColor?: string;
+  showRing?: boolean;
 }
 
 export default function ProgressCircle({
   percentage,
   size = 40,
   strokeWidth = 3,
-  color,
-  backgroundColor = 'rgba(0, 0, 0, 0.1)'
+  trackColor,
+  progressColor,
+  fillColor,
+  label,
+  labelColor,
+  showRing = true,
 }: ProgressCircleProps) {
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
+  const clamped = Math.min(100, Math.max(0, percentage));
   const strokeDasharray = circumference;
-  const strokeDashoffset = circumference - (percentage / 100) * circumference;
-
-  // Determine color based on percentage
-  const getProgressColor = (pct: number): string => {
-    if (color) return color;
-    
-    if (pct === 0) return '#E5E5E5'; // Gray for 0%
-    if (pct <= 33) return '#FF6B6B'; // Red for 1-33%
-    if (pct <= 66) return '#FFD93D'; // Yellow for 34-66%
-    if (pct <= 99) return '#6BCF7F'; // Light green for 67-99%
-    return '#4ECDC4'; // Bright green for 100%
-  };
-
-  const progressColor = getProgressColor(percentage);
+  const strokeDashoffset = circumference - (clamped / 100) * circumference;
+  const isComplete = clamped >= 100 && !!fillColor;
 
   return (
     <View style={[styles.container, { width: size, height: size }]}>
-      <Svg width={size} height={size} style={styles.svg}>
-        {/* Background circle */}
-        <Circle
-          cx={size / 2}
-          cy={size / 2}
-          r={radius}
-          stroke={backgroundColor}
-          strokeWidth={strokeWidth}
-          fill="transparent"
+      {showRing && isComplete ? (
+        <View
+          style={[
+            styles.fill,
+            {
+              width: size,
+              height: size,
+              borderRadius: size / 2,
+              backgroundColor: fillColor,
+            },
+          ]}
         />
-        {/* Progress circle */}
-        {percentage > 0 && (
+      ) : null}
+      {showRing && !isComplete ? (
+        <Svg width={size} height={size} style={styles.svg}>
           <Circle
             cx={size / 2}
             cy={size / 2}
             r={radius}
-            stroke={progressColor}
+            stroke={trackColor}
             strokeWidth={strokeWidth}
             fill="transparent"
-            strokeDasharray={strokeDasharray}
-            strokeDashoffset={strokeDashoffset}
-            strokeLinecap="round"
-            transform={`rotate(-90 ${size / 2} ${size / 2})`}
           />
-        )}
-      </Svg>
+          {clamped > 0 && (
+            <Circle
+              cx={size / 2}
+              cy={size / 2}
+              r={radius}
+              stroke={progressColor}
+              strokeWidth={strokeWidth}
+              fill="transparent"
+              strokeDasharray={strokeDasharray}
+              strokeDashoffset={strokeDashoffset}
+              strokeLinecap="round"
+              transform={`rotate(-90 ${size / 2} ${size / 2})`}
+            />
+          )}
+        </Svg>
+      ) : null}
+      {label !== undefined ? (
+        <Text style={[type.caption, styles.label, { color: labelColor }]}>
+          {label}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -74,5 +90,11 @@ const styles = StyleSheet.create({
   },
   svg: {
     position: 'absolute',
+  },
+  fill: {
+    position: 'absolute',
+  },
+  label: {
+    textAlign: 'center',
   },
 });

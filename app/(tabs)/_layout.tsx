@@ -1,30 +1,22 @@
+import { HapticTab } from '@/components/HapticTab';
+import { type } from '@/constants/typography';
 import { useAuth } from '@/context/AuthContext';
 import { useOnboarding } from '@/context/OnboardingContext';
 import { Ionicons } from '@expo/vector-icons';
 import { router, Tabs } from 'expo-router';
 import React, { useEffect } from 'react';
-import { ActivityIndicator, Platform, View } from 'react-native';
+import { ActivityIndicator, Platform, Text, View } from 'react-native';
 import { useTheme } from '../../context/ThemeContext';
 
-import { HapticTab } from '@/components/HapticTab';
-import TabBarBackground from '@/components/ui/TabBarBackground';
-import { useColorScheme } from '@/hooks/useColorScheme';
-
 export default function TabLayout() {
-  const { colors, isDarkMode } = useTheme();
+  const { colors } = useTheme();
   const { user, authReady } = useAuth();
   const { phase } = useOnboarding();
-  const colorScheme = useColorScheme();
-  const navigationBackground = isDarkMode ? '#F2F2F7' : colors.card;
-  const navigationBorder = isDarkMode ? '#C6C6C8' : colors.border;
-  const navigationText = isDarkMode ? '#1C1C1E' : colors.text;
-  const tabInactiveTint = isDarkMode ? '#3C3C43' : colors.text;
-  
-  // Override icon colors to white in system dark mode for better visibility
-  // This ensures menu icons remain visible regardless of user theme settings
-  const isSystemDarkMode = colorScheme === 'dark';
-  const tabBarActiveColor = isSystemDarkMode ? '#FFFFFF' : colors.primary;
-  const tabBarInactiveColor = isSystemDarkMode ? 'rgba(255, 255, 255, 0.6)' : tabInactiveTint;
+  const tabBarBackground = colors.background;
+  const tabBarBorder = colors.hairline;
+  const tabBarActiveIcon = colors.primary;
+  const tabBarActiveLabel = colors.text;
+  const tabBarInactive = colors.textMuted;
 
   useEffect(() => {
     if (authReady && !user) {
@@ -49,23 +41,34 @@ export default function TabLayout() {
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: tabBarActiveColor,
-        tabBarInactiveTintColor: tabBarInactiveColor,
+        tabBarActiveTintColor: tabBarActiveIcon,
+        tabBarInactiveTintColor: tabBarInactive,
         headerStyle: {
-          backgroundColor: navigationBackground,
+          backgroundColor: colors.background,
         },
-        headerTintColor: navigationText,
+        headerTintColor: colors.text,
         tabBarButton: HapticTab,
-        tabBarBackground: TabBarBackground,
+        tabBarLabel: ({ focused, children }) => (
+          <Text
+            style={[
+              type.tabLabel,
+              { color: focused ? tabBarActiveLabel : tabBarInactive },
+            ]}
+          >
+            {children}
+          </Text>
+        ),
         tabBarStyle: Platform.select({
           ios: {
-            backgroundColor: navigationBackground,
-            borderTopColor: navigationBorder,
+            backgroundColor: tabBarBackground,
+            borderTopColor: tabBarBorder,
+            borderTopWidth: 1,
             position: 'absolute',
           },
           default: {
-            backgroundColor: navigationBackground,
-            borderTopColor: navigationBorder,
+            backgroundColor: tabBarBackground,
+            borderTopColor: tabBarBorder,
+            borderTopWidth: 1,
           },
         }),
       }}>

@@ -16,6 +16,11 @@ export interface ThemeContextType {
     border: string;
     primary: string;
     secondary: string;
+    textMuted: string;
+    hairline: string;
+    control: string;
+    danger: string;
+    onAccent: string;
   };
   accentColor: AccentColorKey;
   /** Accent stored for this user. May differ from accentColor during a session-only Pro fallback. */
@@ -55,6 +60,10 @@ const lightColors = {
   card: '#F2F2F7',
   text: '#000000',
   border: '#C6C6C8',
+  textMuted: '#5F5F67',
+  hairline: '#DCDCE1',
+  control: '#85858D',
+  danger: '#C0271D',
 };
 
 const darkColors = {
@@ -62,6 +71,10 @@ const darkColors = {
   card: '#1C1C1E',
   text: '#FFFFFF',
   border: '#38383A',
+  textMuted: '#A0A0A8',
+  hairline: '#2C2C30',
+  control: '#6C6C74',
+  danger: '#FF7A70',
 };
 
 const ACCENT_COLOR_KEYS: AccentColorKey[] = ['blue', 'pink', 'green', 'purple', 'custom'];
@@ -88,6 +101,23 @@ function normalizeHex(hex: string) {
         .join('');
   }
   return value.slice(0, 7).toUpperCase();
+}
+
+function channelLuminance(channel: number) {
+  const srgb = channel / 255;
+  return srgb <= 0.04045 ? srgb / 12.92 : Math.pow((srgb + 0.055) / 1.055, 2.4);
+}
+
+function relativeLuminance(hex: string) {
+  const normalized = normalizeHex(hex);
+  const r = parseInt(normalized.slice(1, 3), 16);
+  const g = parseInt(normalized.slice(3, 5), 16);
+  const b = parseInt(normalized.slice(5, 7), 16);
+  return 0.2126 * channelLuminance(r) + 0.7152 * channelLuminance(g) + 0.0722 * channelLuminance(b);
+}
+
+function onAccentFor(primary: string) {
+  return relativeLuminance(primary) > 0.179 ? '#0B0B0B' : '#FFFFFF';
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
@@ -298,6 +328,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const colors = {
     ...(isDarkMode ? darkColors : lightColors),
     ...accentPalette,
+    onAccent: onAccentFor(accentPalette.primary),
   };
 
   return (

@@ -52,8 +52,8 @@ export function useProAccentEnforcement() {
     if (alertedForUserRef.current === userId) return;
     alertedForUserRef.current = userId;
     Alert.alert(
-      'Custom accent is a Pro feature',
-      'The custom accent saved on your account is locked for Pro. Blue will be used until you subscribe.'
+      'Custom accent is a Premium feature',
+      'The custom accent saved on your account is locked for Premium. Blue will be used until you subscribe.'
     );
   }, [
     accentResolvedForUserId,

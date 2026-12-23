@@ -1,3 +1,6 @@
+import CheckCircle from '@/components/ui/CheckCircle';
+import HabitProgress from '@/components/ui/HabitProgress';
+import { type } from '@/constants/typography';
 import { useHabits } from '@/context/HabitsContext';
 import { useTheme } from '@/context/ThemeContext';
 import { formatLocalDate } from '@/utils/date';
@@ -23,7 +26,7 @@ interface DailyHabitListProps {
 const listMoveTransition = LinearTransition.easing(Easing.out(Easing.cubic)).duration(900);
 
 export default function DailyHabitList({ onHabitToggle, maxItems }: DailyHabitListProps) {
-  const { selectedDate, getHabitsForDate, toggleHabit, canEditDate, goToToday } = useHabits();
+  const { selectedDate, getHabitsForDate, toggleHabit, canEditDate } = useHabits();
   const { colors } = useTheme();
   const [pendingCompletedIds, setPendingCompletedIds] = useState<Set<string>>(new Set());
   
@@ -45,34 +48,6 @@ export default function DailyHabitList({ onHabitToggle, maxItems }: DailyHabitLi
 
   const displayedHabits = sortedHabits;
   const hasMore = false; // Always show all habits, no "see all" needed
-
-  const iconColors = [
-    '#FFA07A', // Light salmon
-    '#98D8C8', // Light green
-    '#C7CEEA', // Light purple
-    '#D4A574', // Light brown
-    '#F7DC6F', // Light yellow
-    '#A8E6CF', // Mint green
-  ];
-
-  const getHabitIcon = (habitName: string, index: number) => {
-    const name = habitName.toLowerCase();
-    const iconColor = iconColors[index % iconColors.length];
-    
-    if (name.includes('water') || name.includes('drink')) {
-      return { name: 'water-outline', color: iconColor };
-    } else if (name.includes('meditate') || name.includes('meditation')) {
-      return { name: 'flower-outline', color: iconColor };
-    } else if (name.includes('exercise') || name.includes('stretch') || name.includes('workout')) {
-      return { name: 'fitness-outline', color: iconColor };
-    } else if (name.includes('walk') || name.includes('run')) {
-      return { name: 'walk-outline', color: iconColor };
-    } else if (name.includes('read') || name.includes('book')) {
-      return { name: 'library-outline', color: iconColor };
-    } else {
-      return { name: 'checkmark-circle-outline', color: iconColor };
-    }
-  };
 
   const handleToggle = (id: string) => {
     if (!isEditable) return;
@@ -136,8 +111,8 @@ export default function DailyHabitList({ onHabitToggle, maxItems }: DailyHabitLi
   if (habits.length === 0) {
     return (
       <View style={styles.emptyContainer}>
-        <Ionicons name="list-outline" size={48} color={colors.secondary} />
-        <Text style={[styles.emptyText, { color: colors.secondary }]}>
+        <Ionicons name="list-outline" size={48} color={colors.textMuted} />
+        <Text style={[type.description, styles.emptyText, { color: colors.textMuted }]}>
           No habits yet. Start by adding your first habit!
         </Text>
       </View>
@@ -154,20 +129,17 @@ export default function DailyHabitList({ onHabitToggle, maxItems }: DailyHabitLi
     ? 'Today\'s'
     : selectedDate.toLocaleDateString('en-US', { weekday: 'long' });
 
+  const doneCount = habits.filter((habit) => habit.completed).length;
+
   return (
     <View style={styles.container}>
       {/* Section Header */}
       <View style={styles.sectionHeader}>
-        <Text style={[styles.sectionTitle, { color: colors.text }]}>{weekday} Habits</Text>
-        <TouchableOpacity
-          onPress={goToToday}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          accessibilityRole="button"
-          accessibilityLabel="Go to today"
-          style={[styles.todayButton, { backgroundColor: colors.primary }]}
-        >
-          <Text style={styles.todayButtonText}>Today</Text>
-        </TouchableOpacity>
+        <HabitProgress
+          label={`${weekday} habits`}
+          done={doneCount}
+          total={habits.length}
+        />
         {hasMore && (
           <TouchableOpacity onPress={() => router.push('/(tabs)/habits')}>
             <Text style={[styles.seeAllText, { color: colors.primary }]}>See all</Text>
@@ -177,20 +149,13 @@ export default function DailyHabitList({ onHabitToggle, maxItems }: DailyHabitLi
 
       {/* Habit List */}
       <View style={styles.list}>
-        {displayedHabits.map((habit, index) => {
-          const isCompleted = habit.completed;
-          const icon = getHabitIcon(habit.name, index);
-          const isLast = index === displayedHabits.length - 1;
-
+        {displayedHabits.map((habit) => {
           const streak = calculateStreak(habit.completionDates || []);
 
           return (
             <AnimatedHabitRow
               key={habit.id}
               habit={habit}
-              index={index}
-              isLast={isLast}
-              icon={icon}
               colors={colors}
               isEditable={isEditable}
               streak={streak}
@@ -205,16 +170,13 @@ export default function DailyHabitList({ onHabitToggle, maxItems }: DailyHabitLi
 
 interface AnimatedHabitRowProps {
   habit: any;
-  index: number;
-  isLast: boolean;
-  icon: { name: string; color: string };
   colors: any;
   isEditable: boolean;
   streak: number;
   onToggle: () => void;
 }
 
-function AnimatedHabitRow({ habit, index, isLast, icon, colors, isEditable, streak, onToggle }: AnimatedHabitRowProps) {
+function AnimatedHabitRow({ habit, colors, isEditable, streak, onToggle }: AnimatedHabitRowProps) {
   const isCompleted = habit.completed;
   const indicatorScale = useSharedValue(1);
   const checkmarkScale = useSharedValue(isCompleted ? 1 : 0);
@@ -271,61 +233,25 @@ function AnimatedHabitRow({ habit, index, isLast, icon, colors, isEditable, stre
 
   return (
     <Animated.View style={styles.habitRow} layout={listMoveTransition}>
-      {/* Check Circle - Centered vertically */}
-      <TouchableOpacity
-        onPress={onToggle}
-        disabled={!isEditable}
-        activeOpacity={0.7}
-        style={styles.checkCircleContainer}
-      >
-        <Animated.View
-          style={[
-            styles.completionIndicator,
-            { 
-              backgroundColor: isCompleted ? colors.primary : 'transparent',
-              borderColor: isCompleted ? colors.primary : colors.border
-            },
-            animatedIndicatorStyle,
-          ]}
-        >
-          {isCompleted && (
-            <Animated.View style={animatedCheckmarkStyle}>
-              <Ionicons name="checkmark" size={12} color="white" />
-            </Animated.View>
-          )}
-        </Animated.View>
-      </TouchableOpacity>
-
-      {/* Habit Card */}
       <Animated.View style={[styles.habitCardWrapper, animatedCardStyle]}>
         <TouchableOpacity
           style={[
             styles.habitCard,
             { 
               backgroundColor: colors.card,
-              // Reduce opacity for completed habits, further reduce if not editable
-              opacity: !isEditable 
-                ? (isCompleted ? 0.35 : 0.7)
-                : (isCompleted ? 0.5 : 1),
+              opacity: !isEditable ? 0.5 : 1,
             }
           ]}
           onPress={onToggle}
           activeOpacity={0.7}
           disabled={!isEditable}
         >
-          {/* Icon */}
-          <View style={[
-            styles.iconContainer,
-            { 
-              backgroundColor: isCompleted ? icon.color + '10' : icon.color + '20', // More desaturated for completed
-            }
-          ]}>
-            <Ionicons 
-              name={icon.name as any} 
-              size={24} 
-              color={isCompleted ? icon.color + '80' : icon.color} // Grey out icon for completed
+          <Animated.View style={animatedIndicatorStyle}>
+            <CheckCircle
+              checked={isCompleted}
+              checkmarkStyle={animatedCheckmarkStyle}
             />
-          </View>
+          </Animated.View>
 
           {/* Habit Info */}
           <View style={styles.habitInfo}>
@@ -333,9 +259,10 @@ function AnimatedHabitRow({ habit, index, isLast, icon, colors, isEditable, stre
               <View style={styles.habitNameWrap}>
                 <Text 
                   style={[
+                    type.habitName,
                     styles.habitName,
                     { 
-                      color: isCompleted ? colors.secondary : colors.text, // Muted text color for completed
+                      color: isCompleted ? colors.textMuted : colors.text,
                     }
                   ]}
                   numberOfLines={1}
@@ -347,7 +274,7 @@ function AnimatedHabitRow({ habit, index, isLast, icon, colors, isEditable, stre
                   pointerEvents="none"
                   style={[
                     styles.strikeLine,
-                    { backgroundColor: colors.secondary },
+                    { backgroundColor: colors.textMuted },
                     animatedStrikeStyle,
                   ]}
                 />
@@ -355,9 +282,8 @@ function AnimatedHabitRow({ habit, index, isLast, icon, colors, isEditable, stre
               {/* Streak Indicator */}
               {streak > 1 && (
                 <View style={styles.streakIndicator} pointerEvents="none">
-                  <Text style={styles.streakEmoji}>🔥</Text>
-                  <Text style={[styles.streakText, { color: colors.secondary }]}>
-                    {streak} {streak === 1 ? 'Day' : 'Days'}
+                  <Text style={[type.caption, { color: colors.textMuted }]}>
+                    {streak} days
                   </Text>
                 </View>
               )}
@@ -365,11 +291,8 @@ function AnimatedHabitRow({ habit, index, isLast, icon, colors, isEditable, stre
             {habit.description && (
               <Text 
                 style={[
-                  styles.habitDescription, 
-                  { 
-                    color: isCompleted ? colors.secondary + 'CC' : colors.secondary, // More muted for completed
-                    opacity: isCompleted ? 0.7 : 1,
-                  }
+                  type.description,
+                  { color: colors.textMuted }
                 ]} 
                 numberOfLines={1}
               >
@@ -388,25 +311,8 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
     marginBottom: 16,
-    paddingHorizontal: 20,
-  },
-  todayButton: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
-  },
-  todayButtonText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: 'white',
-  },
-  sectionTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
+    paddingHorizontal: 22,
   },
   seeAllText: {
     fontSize: 14,
@@ -419,86 +325,41 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     marginTop: 12,
-    fontSize: 14,
     textAlign: 'center',
   },
   list: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
   },
   habitRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  checkCircleContainer: {
-    marginRight: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  completionIndicator: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    borderWidth: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
+    marginBottom: 8,
   },
   habitCardWrapper: {
     flex: 1,
-    minWidth: 0, // Important for flex children to shrink properly
+    minWidth: 0,
   },
   habitCard: {
-    flex: 1,
+    minHeight: 64,
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 16,
-    borderRadius: 16,
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
-    minWidth: 0, // Important for flex children to shrink properly
-  },
-  iconContainer: {
-    width: 48,
-    height: 48,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 18,
+    gap: 14,
   },
   habitInfo: {
     flex: 1,
-    marginRight: 8,
-    minWidth: 0, // Important for flex children to shrink properly
+    minWidth: 0,
   },
   habitNameRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 4,
   },
   streakIndicator: {
-    flexDirection: 'row',
-    alignItems: 'center',
     marginLeft: 8,
     flexShrink: 0,
   },
-  streakEmoji: {
-    fontSize: 12,
-    marginRight: 2,
-  },
-  streakText: {
-    fontSize: 11,
-    fontWeight: '500',
-  },
   habitName: {
-    fontSize: 16,
-    fontWeight: '600',
     flex: 1,
     minWidth: 0,
   },
@@ -516,8 +377,4 @@ const styles = StyleSheet.create({
     height: 2,
     borderRadius: 1,
   },
-  habitDescription: {
-    fontSize: 12,
-  },
 });
-
