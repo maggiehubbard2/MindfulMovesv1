@@ -1,10 +1,20 @@
+import ScreenTitle from '@/components/ui/ScreenTitle';
+import { type } from '@/constants/typography';
 import { useTheme } from '@/context/ThemeContext';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import React, { useState } from 'react';
-import { Keyboard, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { ThemedText } from './ThemedText';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 interface AddHabitProps {
   onAddHabit: (name: string, description?: string) => void;
@@ -12,8 +22,29 @@ interface AddHabitProps {
 
 export default function AddHabit({ onAddHabit }: AddHabitProps) {
   const { colors, isDarkMode } = useTheme();
+  const insets = useSafeAreaInsets();
+  const habitInputRef = useRef<TextInput>(null);
   const [habitName, setHabitName] = useState('');
   const [description, setDescription] = useState('');
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const showSub = Keyboard.addListener(showEvent, () => setKeyboardVisible(true));
+    const hideSub = Keyboard.addListener(hideEvent, () => setKeyboardVisible(false));
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
+
+  useEffect(() => {
+    const timeout = setTimeout(() => {
+      habitInputRef.current?.focus();
+    }, 50);
+    return () => clearTimeout(timeout);
+  }, []);
 
   const handleAddHabit = () => {
     if (habitName.trim()) {
@@ -25,61 +56,91 @@ export default function AddHabit({ onAddHabit }: AddHabitProps) {
     }
   };
 
+  const canSubmit = Boolean(habitName.trim());
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
       <StatusBar style={isDarkMode ? 'light' : 'dark'} />
-      <View style={styles.topBar}>
-        <TouchableOpacity
-          onPress={() => router.back()}
-          style={styles.cancelButton}
-          accessibilityRole="button"
-          accessibilityLabel="Cancel adding habit"
-        >
-          <Text style={[styles.cancelText, { color: colors.primary }]}>Cancel</Text>
-        </TouchableOpacity>
-      </View>
-      <View style={styles.content}>
-        <View style={styles.inputContainer}>
-          <TextInput
-            style={[styles.input, { 
-              backgroundColor: colors.card,
-              color: colors.text,
-              borderColor: colors.border,
-            }]}
-            placeholder="Habit name..."
-            placeholderTextColor={colors.text}
-            value={habitName}
-            onChangeText={setHabitName}
-            returnKeyType="next"
-          />
+      <KeyboardAvoidingView
+        style={styles.keyboardView}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
+        <View style={styles.screen}>
+          <View style={styles.header}>
+            <TouchableOpacity
+              onPress={() => router.back()}
+              style={styles.cancelButton}
+              accessibilityRole="button"
+              accessibilityLabel="Cancel adding habit"
+            >
+              <Text style={[type.rowLabel, { color: colors.textMuted }]}>Cancel</Text>
+            </TouchableOpacity>
+            <ScreenTitle>New habit</ScreenTitle>
+          </View>
+
+          <View style={[styles.formCard, { backgroundColor: colors.card }]}>
+            <View style={styles.field}>
+              <Text style={[type.caption, { color: colors.textMuted }]}>Habit</Text>
+              <TextInput
+                ref={habitInputRef}
+                style={[styles.habitInput, { color: colors.text }]}
+                placeholder="Read 20 minutes"
+                placeholderTextColor={colors.textMuted}
+                value={habitName}
+                onChangeText={setHabitName}
+                returnKeyType="next"
+                autoFocus
+                cursorColor={colors.primary}
+                selectionColor={colors.primary}
+              />
+            </View>
+            <View style={[styles.divider, { backgroundColor: colors.hairline }]} />
+            <View style={styles.field}>
+              <Text style={[type.caption, { color: colors.textMuted }]}>Description, optional</Text>
+              <TextInput
+                style={[styles.descriptionInput, { color: colors.text }]}
+                placeholder="Before bed, phone away"
+                placeholderTextColor={colors.textMuted}
+                value={description}
+                onChangeText={setDescription}
+                multiline
+                numberOfLines={3}
+                cursorColor={colors.primary}
+                selectionColor={colors.primary}
+              />
+            </View>
+          </View>
+
+          <View style={styles.spacer} />
+
+          <View
+            style={[
+              styles.buttonWrap,
+              { paddingBottom: keyboardVisible ? 12 : insets.bottom },
+            ]}
+          >
+            <TouchableOpacity
+              style={[
+                styles.addButton,
+                { backgroundColor: canSubmit ? colors.primary : colors.card },
+              ]}
+              onPress={handleAddHabit}
+              disabled={!habitName.trim()}
+              accessibilityRole="button"
+              accessibilityLabel="Add habit"
+            >
+              <Text
+                style={[
+                  styles.addButtonText,
+                  { color: canSubmit ? colors.onAccent : colors.textMuted },
+                ]}
+              >
+                Add habit
+              </Text>
+            </TouchableOpacity>
+          </View>
         </View>
-
-        <TextInput
-          style={[styles.textArea, { 
-            backgroundColor: colors.card,
-            color: colors.text,
-            borderColor: colors.border,
-          }]}
-          placeholder="Description (optional)..."
-          placeholderTextColor={colors.text}
-          value={description}
-          onChangeText={setDescription}
-          multiline
-          numberOfLines={3}
-        />
-
-        <TouchableOpacity
-          style={[styles.addButton, { 
-            backgroundColor: habitName.trim() ? colors.primary : colors.border,
-            opacity: habitName.trim() ? 1 : 0.5,
-          }]}
-          onPress={handleAddHabit}
-          disabled={!habitName.trim()}
-        >
-          <ThemedText style={styles.addButtonText}>Add Habit</ThemedText>
-        </TouchableOpacity>
-      </View>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -88,81 +149,72 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  content: {
+  keyboardView: {
     flex: 1,
-    padding: 16,
-    gap: 16,
   },
-  inputContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  input: {
+  screen: {
     flex: 1,
-    height: 44,
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    fontSize: 16,
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 1,
-    },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
-  },
-  textArea: {
-    height: 80,
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    fontSize: 16,
-    textAlignVertical: 'top',
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 1,
-    },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
-  },
-  addButton: {
-    height: 44,
-    borderRadius: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 1,
-    },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
-  },
-  addButtonText: {
-    color: 'white',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  topBar: {
     width: '100%',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    alignItems: 'flex-end',
+    maxWidth: 640,
+    alignSelf: 'center',
+  },
+  header: {
+    paddingHorizontal: 22,
+    paddingTop: 4,
+    paddingBottom: 16,
   },
   cancelButton: {
-    paddingVertical: 4,
-    paddingHorizontal: 8,
+    minWidth: 44,
+    minHeight: 44,
+    alignSelf: 'flex-start',
+    justifyContent: 'center',
   },
-  cancelText: {
+  formCard: {
+    marginHorizontal: 16,
+    borderRadius: 20,
+    overflow: 'hidden',
+  },
+  field: {
+    paddingHorizontal: 16,
+    paddingTop: 13,
+    paddingBottom: 14,
+  },
+  divider: {
+    height: 1,
+    marginLeft: 16,
+  },
+  habitInput: {
+    marginTop: 4,
+    padding: 0,
+    fontFamily: 'DMSans_600SemiBold',
+    fontSize: 18,
+    lineHeight: 24,
+  },
+  descriptionInput: {
+    marginTop: 4,
+    padding: 0,
+    minHeight: 44,
+    fontFamily: 'DMSans_400Regular',
     fontSize: 16,
-    fontWeight: '600',
+    lineHeight: 22,
+    textAlignVertical: 'top',
+  },
+  spacer: {
+    flex: 1,
+  },
+  buttonWrap: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+  },
+  addButton: {
+    minHeight: 54,
+    borderRadius: 99,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  addButtonText: {
+    fontFamily: 'DMSans_700Bold',
+    fontSize: 16,
+    lineHeight: 22,
   },
 });
-
