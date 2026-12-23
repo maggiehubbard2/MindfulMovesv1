@@ -1,4 +1,5 @@
 import Quote from '@/components/Quote';
+import { type } from '@/constants/typography';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
 import { getRandomQuote } from '@/utils/quoteUtils';
@@ -6,20 +7,41 @@ import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { StatusBar } from 'expo-status-bar';
 import React, { useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Modal, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Alert,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
+
+const LOGO_PATH =
+  'M1243 932C1197 929 1164 920 1137 902C1105 881 1083 847 1075 804C1071 784 1070 771 1070 742C1071 685 1076 664 1124 462C1153 339 1155 330 1162 295C1174 234 1177 210 1177 172C1177 124 1173 103 1158 83C1149 71 1136 65 1116 64C1093 63 1071 70 1050 83C1022 102 990 139 966 180C934 232 910 287 896 339C894 344 855 514 834 608C810 715 790 825 782 901L781 918L652 918L524 918L524 913C525 911 525 904 526 898C531 854 541 797 562 700C575 639 580 615 610 486C644 339 646 330 653 288C667 207 670 164 664 131C657 92 644 76 617 70C606 68 587 69 576 72C556 77 540 87 518 105C470 147 424 224 395 314C387 338 384 349 364 434C355 472 327 596 301 709C274 822 253 915 252 916C252 918 245 918 127 918L2 918L2 916C9 889 158 174 162 153C168 118 169 106 168 93C165 63 153 51 119 44C110 42 104 42 80 41L50 40L51 34C51 30 51 27 52 26C52 24 62 24 246 24L439 24L439 27C437 35 406 228 406 229C406 230 407 230 408 230C410 230 412 228 419 214C461 134 507 79 556 48C589 27 623 14 660 7C683 3 701 2 728 2C778 3 812 12 842 32C872 51 898 95 907 140C911 159 912 169 913 204C913 230 914 237 915 237C915 237 920 228 926 218C964 144 1002 94 1046 58C1083 29 1126 11 1181 4C1199 2 1239 1 1257 3C1276 5 1293 7 1306 11C1347 22 1372 40 1394 74C1425 121 1431 179 1417 274C1409 326 1406 341 1367 515C1332 670 1326 698 1322 732C1311 817 1324 863 1362 876C1370 879 1391 880 1403 878C1419 875 1437 868 1452 858C1464 851 1497 825 1514 811C1516 809 1518 807 1518 807C1519 807 1521 810 1524 813L1528 819L1519 828C1489 857 1448 885 1410 904C1376 920 1338 929 1292 932C1279 933 1254 933 1243 932Z';
+
+function MindfulMovesLogo({ color }: { color: string }) {
+  return (
+    <Svg
+      width={84}
+      height={51}
+      viewBox="0 0 1530 935"
+      accessibilityLabel="Mindful Moves"
+      accessible
+    >
+      <Path d={LOGO_PATH} fill={color} fillRule="evenodd" />
+    </Svg>
+  );
+}
 
 export default function LoginScreen() {
-  const { colors: themeColors } = useTheme();
-  // Login stays on the light palette even when the app theme is dark.
-  const colors = {
-    background: '#FFFFFF',
-    card: '#F2F2F7',
-    text: '#000000',
-    border: '#C6C6C8',
-    primary: themeColors.primary,
-    secondary: themeColors.secondary,
-  };
+  const { colors, isDarkMode } = useTheme();
   const { signIn, signUp, resetPassword, authReady } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -178,12 +200,12 @@ export default function LoginScreen() {
   if (!authReady) {
     return (
       <SafeAreaView style={[styles.loadingContainer, { backgroundColor: colors.background }]} edges={['top']}>
-        <StatusBar style="dark" />
+        <StatusBar style={isDarkMode ? 'light' : 'dark'} />
         <View style={styles.loadingContent}>
           <Quote text={loadingQuote.text} author={loadingQuote.author} />
           <View style={styles.loadingIndicator}>
-            <ActivityIndicator size="large" color={colors.primary} />
-            <Text style={[styles.loadingText, { color: colors.secondary }]}>
+            <ActivityIndicator size="large" color={colors.text} />
+            <Text style={[type.rowLabel, { color: colors.textMuted }]}>
               Getting things ready...
             </Text>
           </View>
@@ -193,39 +215,42 @@ export default function LoginScreen() {
   }
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
-      <StatusBar style="dark" />
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
+      <StatusBar style={isDarkMode ? 'light' : 'dark'} />
       <KeyboardAvoidingView 
         style={styles.keyboardView} 
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
+        <ScrollView
+          style={styles.keyboardView}
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          automaticallyAdjustKeyboardInsets
+        >
         <View style={styles.content}>
-          {/* Header */}
           <View style={styles.header}>
-            <Text style={[styles.title, { color: colors.text }]}>Mindful Moves</Text>
-            <Text style={[styles.subtitle, { color: colors.secondary }]}>
-              {isSignUp ? 'Create your account' : 'Ready to lock in?'}
+            <MindfulMovesLogo color={colors.text} />
+            <Text
+              style={[styles.headline, { color: colors.text }]}
+              numberOfLines={2}
+              adjustsFontSizeToFit
+              minimumFontScale={0.7}
+            >
+              {'Ready to\nlock in?'}
             </Text>
           </View>
 
-          {/* Form */}
           <View style={styles.form}>
+            <View style={[styles.formCard, { backgroundColor: colors.card }]}>
             {isSignUp && (
               <>
-                <View>
-                  <View style={styles.inputContainer}>
-                    <Ionicons name="person-outline" size={20} color={colors.secondary} style={styles.inputIcon} />
+                <View style={styles.field}>
+                    <Text style={[type.caption, { color: colors.textMuted }]}>First name</Text>
                     <TextInput
-                      style={[
-                        styles.input, 
-                        { 
-                          backgroundColor: colors.card,
-                          color: colors.text,
-                          borderColor: errors.firstName ? '#FF3B30' : colors.border,
-                        }
-                      ]}
+                      style={[styles.input, { color: colors.text }]}
                       placeholder="First Name"
-                      placeholderTextColor={colors.secondary}
+                      placeholderTextColor={colors.textMuted}
                       value={firstName}
                       onChangeText={(text) => {
                         setFirstName(text);
@@ -233,33 +258,26 @@ export default function LoginScreen() {
                       }}
                       autoCapitalize="words"
                       autoCorrect={false}
+                      cursorColor={colors.text}
+                      selectionColor={colors.text}
                     />
-                  </View>
                   {errors.firstName ? (
-                    <Text style={styles.errorText}>{errors.firstName}</Text>
+                    <Text style={[styles.errorText, { color: colors.danger }]}>{errors.firstName}</Text>
                   ) : null}
                 </View>
+                <View style={[styles.divider, { backgroundColor: colors.hairline }]} />
 
-                {/* Date of Birth Picker */}
-                <View style={{ marginTop: 12 }}>
-                  <View style={styles.inputContainer}>
-                    <Ionicons name="calendar-outline" size={20} color={colors.secondary} style={styles.inputIcon} />
+                <View style={styles.field}>
+                    <Text style={[type.caption, { color: colors.textMuted }]}>Date of birth</Text>
                     <TouchableOpacity
-                      style={[
-                        styles.input,
-                        {
-                          backgroundColor: colors.card,
-                          borderColor: errors.dateOfBirth ? '#FF3B30' : colors.border,
-                          justifyContent: 'center',
-                        }
-                      ]}
+                      style={styles.dateField}
                       onPress={() => setShowDatePicker(true)}
                       activeOpacity={0.7}
                     >
                       <Text style={[
+                        styles.input,
                         { 
-                          color: dateOfBirth ? colors.text : colors.secondary,
-                          fontSize: 16,
+                          color: dateOfBirth ? colors.text : colors.textMuted,
                         }
                       ]}>
                         {dateOfBirth 
@@ -271,12 +289,10 @@ export default function LoginScreen() {
                           : 'Date of Birth'}
                       </Text>
                     </TouchableOpacity>
-                  </View>
                   {errors.dateOfBirth ? (
-                    <Text style={styles.errorText}>{errors.dateOfBirth}</Text>
+                    <Text style={[styles.errorText, { color: colors.danger }]}>{errors.dateOfBirth}</Text>
                   ) : null}
                 
-                {/* Date Picker - iOS shows in modal, Android shows native picker */}
                 {showDatePicker && (
                   Platform.OS === 'ios' ? (
                     <Modal
@@ -287,7 +303,7 @@ export default function LoginScreen() {
                     >
                       <View style={styles.datePickerModalOverlay}>
                         <View style={[styles.datePickerModalContent, { backgroundColor: colors.card }]}>
-                          <View style={styles.datePickerHeader}>
+                          <View style={[styles.datePickerHeader, { borderBottomColor: colors.hairline }]}>
                             <TouchableOpacity
                               onPress={() => {
                                 setShowDatePicker(false);
@@ -297,7 +313,7 @@ export default function LoginScreen() {
                               }}
                               style={styles.datePickerCloseButton}
                             >
-                              <Text style={[styles.datePickerCloseButtonText, { color: colors.primary }]}>Done</Text>
+                              <Text style={[styles.datePickerCloseButtonText, { color: colors.text }]}>Done</Text>
                             </TouchableOpacity>
                           </View>
                           <DateTimePicker
@@ -332,30 +348,21 @@ export default function LoginScreen() {
                             setErrors({...errors, dateOfBirth: ''});
                           }
                         }
-                        // On Android, if user dismisses, event.type may be 'dismissed' or event may not fire
-                        // Either way, we've set showDatePicker to false above
                       }}
                     />
                   )
                 )}
                 </View>
+                <View style={[styles.divider, { backgroundColor: colors.hairline }]} />
               </>
             )}
 
-            <View>
-              <View style={styles.inputContainer}>
-                <Ionicons name="mail-outline" size={20} color={colors.secondary} style={styles.inputIcon} />
+              <View>
+              <View style={styles.authField}>
                 <TextInput
-                  style={[
-                    styles.input, 
-                    { 
-                      backgroundColor: colors.card,
-                      color: colors.text,
-                      borderColor: errors.email ? '#FF3B30' : colors.border,
-                    }
-                  ]}
+                  style={[styles.authInput, { color: colors.text }]}
                   placeholder="Email"
-                  placeholderTextColor={colors.secondary}
+                  placeholderTextColor={colors.textMuted}
                   value={email}
                   onChangeText={(text) => {
                     setEmail(text);
@@ -364,28 +371,24 @@ export default function LoginScreen() {
                   keyboardType="email-address"
                   autoCapitalize="none"
                   autoCorrect={false}
+                  cursorColor={colors.text}
+                  selectionColor={colors.text}
+                  accessibilityLabel="Email"
                 />
               </View>
               {errors.email ? (
-                <Text style={styles.errorText}>{errors.email}</Text>
+                <Text style={[styles.errorText, styles.authErrorText, { color: colors.danger }]}>{errors.email}</Text>
               ) : null}
             </View>
 
+            <View style={[styles.divider, { backgroundColor: colors.hairline }]} />
 
-            <View>
-              <View style={styles.inputContainer}>
-                <Ionicons name="lock-closed-outline" size={20} color={colors.secondary} style={styles.inputIcon} />
+              <View>
+              <View style={[styles.authField, styles.passwordRow]}>
                 <TextInput
-                  style={[
-                    styles.input, 
-                    { 
-                      backgroundColor: colors.card,
-                      color: colors.text,
-                      borderColor: errors.password ? '#FF3B30' : colors.border,
-                    }
-                  ]}
-                  placeholder="Password (min 6 characters)"
-                  placeholderTextColor={colors.secondary}
+                  style={[styles.authInput, styles.passwordInput, { color: colors.text }]}
+                  placeholder={isSignUp ? 'Password (at least 6 characters)' : 'Password'}
+                  placeholderTextColor={colors.textMuted}
                   value={password}
                   onChangeText={(text) => {
                     setPassword(text);
@@ -394,21 +397,27 @@ export default function LoginScreen() {
                   secureTextEntry={!showPassword}
                   autoCapitalize="none"
                   autoCorrect={false}
+                  cursorColor={colors.text}
+                  selectionColor={colors.text}
+                  accessibilityLabel="Password"
                 />
                 <TouchableOpacity
                   style={styles.passwordToggle}
                   onPress={() => setShowPassword(!showPassword)}
+                  accessibilityRole="button"
+                  accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
                 >
                   <Ionicons 
                     name={showPassword ? "eye-off-outline" : "eye-outline"} 
                     size={20} 
-                    color={colors.secondary} 
+                    color={colors.textMuted} 
                   />
                 </TouchableOpacity>
               </View>
               {errors.password ? (
-                <Text style={styles.errorText}>{errors.password}</Text>
+                <Text style={[styles.errorText, styles.authErrorText, { color: colors.danger }]}>{errors.password}</Text>
               ) : null}
+            </View>
             </View>
 
             {!isSignUp && (
@@ -419,8 +428,8 @@ export default function LoginScreen() {
                   setShowForgotPasswordModal(true);
                 }}
               >
-                <Text style={[styles.forgotPasswordText, { color: colors.primary }]}>
-                  Forgot Password?
+                <Text style={[type.dateLine, { color: colors.textMuted }]}>
+                  Forgot password?
                 </Text>
               </TouchableOpacity>
             )}
@@ -429,14 +438,13 @@ export default function LoginScreen() {
               style={[
                 styles.authButton, 
                 { 
-                  backgroundColor: loading ? colors.border : colors.primary,
-                  opacity: loading ? 0.7 : 1,
+                  backgroundColor: loading ? colors.card : colors.text,
                 }
               ]}
               onPress={handleAuth}
               disabled={loading}
             >
-              <Text style={styles.authButtonText}>
+              <Text style={[styles.authButtonText, { color: loading ? colors.textMuted : colors.background }]}>
                 {loading ? 'Please wait...' : (isSignUp ? 'Sign Up' : 'Sign In')}
               </Text>
             </TouchableOpacity>
@@ -452,25 +460,26 @@ export default function LoginScreen() {
                 }
               }}
             >
-              <Text style={[styles.switchText, { color: colors.primary }]}>
-                {isSignUp 
-                  ? 'Already have an account? Sign In' 
-                  : "Don't have an account? Sign Up"
-                }
+              <Text style={styles.switchText}>
+                <Text style={{ color: colors.textMuted }}>
+                  {isSignUp ? 'Already have an account? ' : "Don't have an account? "}
+                </Text>
+                <Text style={[styles.switchAction, { color: colors.text }]}>
+                  {isSignUp ? 'Sign in' : 'Sign up'}
+                </Text>
               </Text>
             </TouchableOpacity>
           </View>
 
-          {/* Footer */}
           <View style={styles.footer}>
-            <Text style={[styles.footerText, { color: colors.secondary }]}>
+            <Text style={[type.caption, styles.footerText, { color: colors.textMuted }]}>
               Build habits. Stay consistent.
             </Text>
           </View>
         </View>
+        </ScrollView>
       </KeyboardAvoidingView>
 
-      {/* Custom Modal for Email Already Exists */}
       <Modal
         visible={showEmailExistsModal}
         transparent={true}
@@ -479,25 +488,24 @@ export default function LoginScreen() {
       >
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { backgroundColor: colors.card }]}>
-            <Ionicons name="warning-outline" size={48} color="#FF9500" style={styles.modalIcon} />
+            <Ionicons name="warning-outline" size={48} color={colors.danger} style={styles.modalIcon} />
             <Text style={[styles.modalTitle, { color: colors.text }]}>Account Already Exists</Text>
-            <Text style={[styles.modalMessage, { color: colors.secondary }]}>
+            <Text style={[styles.modalMessage, { color: colors.textMuted }]}>
               An account with this email already exists. Please try signing in instead.
             </Text>
             <TouchableOpacity
-              style={[styles.modalButton, { backgroundColor: colors.primary }]}
+              style={[styles.modalButton, { backgroundColor: colors.text }]}
               onPress={() => {
                 setShowEmailExistsModal(false);
                 setIsSignUp(false);
               }}
             >
-              <Text style={styles.modalButtonText}>OK, Switch to Sign In</Text>
+              <Text style={[styles.modalButtonText, { color: colors.background }]}>OK, Switch to Sign In</Text>
             </TouchableOpacity>
           </View>
         </View>
       </Modal>
 
-      {/* Forgot Password Modal */}
       <Modal
         visible={showForgotPasswordModal}
         transparent={true}
@@ -506,9 +514,9 @@ export default function LoginScreen() {
       >
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { backgroundColor: colors.card }]}>
-            <Ionicons name="mail-outline" size={48} color={colors.primary} style={styles.modalIcon} />
+            <Ionicons name="mail-outline" size={48} color={colors.text} style={styles.modalIcon} />
             <Text style={[styles.modalTitle, { color: colors.text }]}>Reset Password</Text>
-            <Text style={[styles.modalMessage, { color: colors.secondary }]}>
+            <Text style={[styles.modalMessage, { color: colors.textMuted }]}>
               Enter your email address and we'll send you a link to reset your password.
             </Text>
             <View style={styles.modalInputContainer}>
@@ -516,28 +524,30 @@ export default function LoginScreen() {
                 style={[styles.modalInput, { 
                   backgroundColor: colors.background,
                   color: colors.text,
-                  borderColor: colors.border,
+                  borderColor: colors.hairline,
                 }]}
                 placeholder="Email"
-                placeholderTextColor={colors.secondary}
+                placeholderTextColor={colors.textMuted}
                 value={resetEmail}
                 onChangeText={setResetEmail}
                 keyboardType="email-address"
                 autoCapitalize="none"
+                cursorColor={colors.text}
+                selectionColor={colors.text}
               />
             </View>
             <View style={styles.modalButtonContainer}>
               <TouchableOpacity
-                style={[styles.modalButton, { backgroundColor: colors.border }]}
+                style={[styles.modalButton, { backgroundColor: colors.text }]}
+                onPress={handleForgotPassword}
+              >
+                <Text style={[styles.modalButtonText, { color: colors.background }]}>Send Reset Link</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.modalButton, { backgroundColor: colors.hairline }]}
                 onPress={() => setShowForgotPasswordModal(false)}
               >
                 <Text style={[styles.modalButtonText, { color: colors.text }]}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.modalButton, { backgroundColor: colors.primary }]}
-                onPress={handleForgotPassword}
-              >
-                <Text style={styles.modalButtonText}>Send Reset Link</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -567,117 +577,139 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
   },
-  loadingText: {
-    fontSize: 16,
-    fontWeight: '500',
-  },
   keyboardView: {
     flex: 1,
   },
+  scrollContent: {
+    flexGrow: 1,
+  },
   content: {
-    flex: 1,
-    padding: 24,
-    justifyContent: 'center',
+    flexGrow: 1,
+    width: '100%',
+    maxWidth: 440,
+    alignSelf: 'center',
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 16,
   },
   header: {
-    alignItems: 'center',
-    marginBottom: 48,
+    paddingHorizontal: 6,
+    marginBottom: 28,
+    alignItems: 'flex-start',
   },
-  title: {
-    fontSize: 32,
-    fontWeight: 'bold',
-    marginBottom: 8,
-  },
-  subtitle: {
-    fontSize: 16,
-    textAlign: 'center',
+  headline: {
+    marginTop: 20,
+    fontFamily: 'NotoSerifDisplay_600SemiBold_Italic',
+    fontSize: 52,
+    lineHeight: 54,
+    textAlign: 'left',
+    width: '100%',
   },
   form: {
-    marginBottom: 32,
+    marginBottom: 24,
   },
-  inputContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 4,
-    position: 'relative',
+  formCard: {
+    borderRadius: 20,
+    overflow: 'hidden',
   },
-  errorText: {
-    color: '#FF3B30',
-    fontSize: 12,
+  field: {
+    paddingHorizontal: 16,
+    paddingTop: 13,
+    paddingBottom: 14,
+  },
+  divider: {
+    height: 1,
     marginLeft: 16,
-    marginBottom: 12,
-    marginTop: 4,
-  },
-  inputIcon: {
-    position: 'absolute',
-    left: 16,
-    zIndex: 1,
-  },
-  passwordToggle: {
-    position: 'absolute',
-    right: 16,
-    zIndex: 1,
-    padding: 8,
   },
   input: {
-    flex: 1,
-    height: 56,
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 48,
+    marginTop: 4,
+    padding: 0,
+    fontFamily: 'DMSans_400Regular',
     fontSize: 16,
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 1,
-    },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
+    lineHeight: 22,
+  },
+  authField: {
+    height: 56,
+    paddingHorizontal: 16,
+    justifyContent: 'center',
+  },
+  authInput: {
+    padding: 0,
+    fontFamily: 'DMSans_500Medium',
+    fontSize: 17,
+    lineHeight: 22,
+  },
+  passwordRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  passwordInput: {
+    flex: 1,
+    paddingRight: 8,
+  },
+  passwordToggle: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  authErrorText: {
+    paddingHorizontal: 16,
+    marginBottom: 8,
+  },
+  dateField: {
+    minHeight: 44,
+    justifyContent: 'center',
+  },
+  errorText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 13,
+    lineHeight: 18,
+    marginTop: 6,
   },
   authButton: {
-    height: 56,
-    borderRadius: 12,
+    minHeight: 54,
+    borderRadius: 99,
     justifyContent: 'center',
     alignItems: 'center',
     marginTop: 16,
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
-    shadowOpacity: 0.1,
-    shadowRadius: 3,
-    elevation: 3,
   },
   authButtonText: {
-    color: 'white',
-    fontSize: 18,
-    fontWeight: '600',
+    fontFamily: 'DMSans_700Bold',
+    fontSize: 16,
+    lineHeight: 22,
   },
   switchButton: {
-    marginTop: 24,
+    marginTop: 20,
+    minHeight: 44,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   switchText: {
+    fontFamily: 'DMSans_400Regular',
     fontSize: 16,
-    fontWeight: '500',
+    lineHeight: 22,
+    textAlign: 'center',
+  },
+  switchAction: {
+    fontFamily: 'DMSans_700Bold',
+    fontSize: 16,
+    lineHeight: 22,
   },
   forgotPasswordLink: {
     alignSelf: 'flex-end',
     marginTop: 8,
-  },
-  forgotPasswordText: {
-    fontSize: 14,
-    fontWeight: '500',
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 4,
   },
   footer: {
+    marginTop: 'auto',
     alignItems: 'center',
+    paddingTop: 16,
   },
   footerText: {
-    fontSize: 14,
     textAlign: 'center',
-    opacity: 0.7,
   },
   modalOverlay: {
     flex: 1,
@@ -687,30 +719,24 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   modalContent: {
-    borderRadius: 16,
+    borderRadius: 20,
     padding: 24,
     width: '100%',
     maxWidth: 400,
     alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 4,
-    },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 8,
   },
   modalIcon: {
     marginBottom: 16,
   },
   modalTitle: {
+    fontFamily: 'DMSans_700Bold',
     fontSize: 20,
-    fontWeight: 'bold',
+    lineHeight: 26,
     marginBottom: 12,
     textAlign: 'center',
   },
   modalMessage: {
+    fontFamily: 'DMSans_400Regular',
     fontSize: 16,
     textAlign: 'center',
     marginBottom: 24,
@@ -718,14 +744,16 @@ const styles = StyleSheet.create({
   },
   modalButton: {
     width: '100%',
-    padding: 16,
-    borderRadius: 12,
+    minHeight: 54,
+    paddingHorizontal: 16,
+    borderRadius: 99,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   modalButtonText: {
-    color: 'white',
+    fontFamily: 'DMSans_700Bold',
     fontSize: 16,
-    fontWeight: '600',
+    lineHeight: 22,
   },
   modalInputContainer: {
     width: '100%',
@@ -733,14 +761,14 @@ const styles = StyleSheet.create({
   },
   modalInput: {
     width: '100%',
-    height: 48,
+    minHeight: 48,
     borderWidth: 1,
-    borderRadius: 8,
+    borderRadius: 12,
     paddingHorizontal: 16,
+    fontFamily: 'DMSans_400Regular',
     fontSize: 16,
   },
   modalButtonContainer: {
-    flexDirection: 'row',
     gap: 12,
     width: '100%',
   },
@@ -761,14 +789,16 @@ const styles = StyleSheet.create({
     paddingTop: 16,
     paddingBottom: 8,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(0, 0, 0, 0.1)',
   },
   datePickerCloseButton: {
+    minHeight: 44,
     paddingVertical: 8,
     paddingHorizontal: 16,
+    justifyContent: 'center',
   },
   datePickerCloseButtonText: {
+    fontFamily: 'DMSans_600SemiBold',
     fontSize: 16,
-    fontWeight: '600',
+    lineHeight: 22,
   },
 });
