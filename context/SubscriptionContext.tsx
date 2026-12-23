@@ -92,13 +92,13 @@ function getErrorMessage(error: unknown): string {
 
 function alertPremiumChange(isPremium: boolean) {
   if (isPremium) {
-    Alert.alert('Mindful Moves Pro', 'Your Pro benefits are now available.');
+    Alert.alert('Mindful Moves Premium', 'Your Premium benefits are now available.');
     return;
   }
 
   Alert.alert(
-    'Pro benefits ended',
-    'Your subscription is no longer active, so Pro benefits have been removed.',
+    'Premium benefits ended',
+    'Your subscription is no longer active, so Premium benefits have been removed.',
     [
       { text: 'Not now', style: 'cancel' },
       {
@@ -450,7 +450,7 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
       if (!unlocked && result === PAYWALL_RESULT.ERROR) {
         Alert.alert(
           'Purchase error',
-          'Could not unlock Pro. If you already subscribed, try Restore purchases.'
+          'Could not unlock Premium. If you already subscribed, try Restore purchases.'
         );
       }
       return unlocked;
@@ -531,7 +531,7 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
       if (userId) syncPremiumColumn(userId, info);
 
       if (customerHasProAccess(info)) {
-        Alert.alert('Restored', 'Your Mindful Moves Pro access has been restored.');
+        Alert.alert('Restored', 'Your Mindful Moves Premium access has been restored.');
         return true;
       }
 

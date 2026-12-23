@@ -1,4 +1,8 @@
 import ReminderSettings from '@/components/ReminderSettings';
+import ScreenTitle from '@/components/ui/ScreenTitle';
+import SettingsCard from '@/components/ui/SettingsCard';
+import SettingsRow from '@/components/ui/SettingsRow';
+import { type } from '@/constants/typography';
 import { isFreeAccentColor } from '@/config/subscription';
 import { useAuth } from '@/context/AuthContext';
 import { useSubscription } from '@/context/SubscriptionContext';
@@ -138,6 +142,21 @@ const normalizeHex = (hex: string) => {
   return value.slice(0, 7).toUpperCase();
 };
 
+function channelLuminance(channel: number) {
+  const srgb = channel / 255;
+  return srgb <= 0.04045 ? srgb / 12.92 : Math.pow((srgb + 0.055) / 1.055, 2.4);
+}
+
+function onAccentFor(hex: string) {
+  const normalized = normalizeHex(hex);
+  const r = parseInt(normalized.slice(1, 3), 16);
+  const g = parseInt(normalized.slice(3, 5), 16);
+  const b = parseInt(normalized.slice(5, 7), 16);
+  const luminance =
+    0.2126 * channelLuminance(r) + 0.7152 * channelLuminance(g) + 0.0722 * channelLuminance(b);
+  return luminance > 0.179 ? '#0B0B0B' : '#FFFFFF';
+}
+
 export default function SettingsScreen() {
   const { isDarkMode, toggleDarkMode, colors, accentColor, setAccentColor, customAccentColor } = useTheme();
   const { user, userProfile, logout, deleteUserInfo } = useAuth();
@@ -213,7 +232,7 @@ export default function SettingsScreen() {
   const subscriptionStatusLabel = isSubscriptionLoading
     ? 'Checking status…'
     : isPro
-      ? 'Mindful Moves Pro'
+      ? 'Mindful Moves Premium'
       : 'Free plan';
 
   const runPendingSubscriptionAction = () => {
@@ -232,7 +251,7 @@ export default function SettingsScreen() {
   
   const accentColorOptions = [
     { name: 'Blue', value: 'blue', color: '#007AFF' },
-    { name: 'Pink', value: 'pink', color: '#ff60ce' },
+    { name: 'Pink', value: 'pink', color: '#ff2dbe' },
     { name: 'Green', value: 'green', color: '#34C759' },
     { name: 'Purple', value: 'purple', color: '#AF52DE' },
     {
@@ -282,237 +301,183 @@ export default function SettingsScreen() {
   };
 
   const isValidHex = useMemo(() => /^#([0-9A-F]{6})$/i.test(hexInput.trim()), [hexInput]);
+  const useColorText = onAccentFor(tempCustomColor);
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
       <StatusBar style={isDarkMode ? 'light' : 'dark'} />
-      <View style={[styles.header, { backgroundColor: colors.card }]}>
-        <Text style={[styles.headerTitle, { color: colors.text }]}>Settings</Text>
-      </View>
-      <ScrollView style={styles.scrollView}>
-        <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>Display Settings</Text>
-          
-          <View style={[styles.settingItem, { backgroundColor: colors.card }]}>
-            <View style={styles.settingInfo}>
-              <Text style={[styles.settingTitle, { color: colors.text }]}>Dark Mode</Text>
-              <Text style={[styles.settingDescription, { color: colors.secondary }]}>
-                Switch between light and dark theme
-              </Text>
-            </View>
-            <Switch
-              value={isDarkMode}
-              onValueChange={toggleDarkMode}
-              trackColor={{ false: '#767577', true: colors.primary }}
-              thumbColor={isDarkMode ? '#f4f3f4' : '#f4f3f4'}
-            />
+      <ScrollView
+        style={styles.scrollView}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.scrollContent}
+      >
+        <View style={styles.content}>
+          <View style={styles.header}>
+            <ScreenTitle>Settings</ScreenTitle>
           </View>
 
-          <View style={[styles.settingItem, styles.accentSettingItem, { borderBottomColor: colors.border }]}>
-            <View style={styles.accentLabelRow}>
-              <View style={styles.settingIconSlot}>
-                <Ionicons name="color-palette-outline" size={SETTINGS_ICON_SIZE} color={colors.text} />
-              </View>
-              <Text style={[styles.settingText, styles.accentLabel, { color: colors.text }]} numberOfLines={1}>
-                Accent Color
-              </Text>
-            </View>
-            <View
-              style={[styles.colorOptions, { gap: swatchGap }]}
-              onLayout={(event) => {
-                const next = Math.round(event.nativeEvent.layout.width);
-                if (next <= 0) return;
-                setAccentSwatchRowWidth((current) => (current === next ? current : next));
-              }}
-            >
-              {accentColorOptions.map((option) => {
-                const isActive = accentColor === option.value;
-                const isLocked = !hasUnlimitedColors && !isFreeAccentColor(option.value);
-                return (
-                  <TouchableOpacity
-                    key={option.value}
-                    style={[
-                      styles.colorOption,
-                      swatchMetrics.frame,
-                      { borderColor: isActive ? colors.primary : colors.border },
-                    ]}
-                    hitSlop={swatchMetrics.hitSlop}
-                    onPress={() => {
-                      void handleSelectAccentOption(option.value);
-                    }}
-                  >
-                    {option.isCustom ? (
-                      <View style={[styles.customSwatchOuter, swatchMetrics.customOuter]}>
-                        <LinearGradient
-                          colors={[
-                            '#FF3B30',
-                            '#FF9500',
-                            '#FFCC00',
-                            '#34C759',
-                            '#30B0C7',
-                            '#007AFF',
-                            '#AF52DE',
-                            '#FF2D55',
-                            '#FF3B30',
-                          ]}
-                          start={{ x: 0, y: 0 }}
-                          end={{ x: 1, y: 1 }}
-                          style={[styles.colorWheelRing, swatchMetrics.ring]}
-                        />
-                        <View
+          <View style={styles.section}>
+            <Text style={[type.settingsGroupLabel, styles.groupLabel, { color: colors.textMuted }]}>
+              Display
+            </Text>
+            <SettingsCard>
+              <SettingsRow
+                label="Dark mode"
+                control={
+                  <Switch
+                    value={isDarkMode}
+                    onValueChange={toggleDarkMode}
+                    trackColor={{ false: colors.control, true: colors.primary }}
+                  />
+                }
+              />
+              <View style={styles.accentRow}>
+                <Text style={[type.rowLabel, styles.accentLabel, { color: colors.text }]} numberOfLines={1}>
+                  Accent
+                </Text>
+                <View
+                  style={[styles.colorOptions, { gap: swatchGap }]}
+                  onLayout={(event) => {
+                    const next = Math.round(event.nativeEvent.layout.width);
+                    if (next <= 0) return;
+                    setAccentSwatchRowWidth((current) => (current === next ? current : next));
+                  }}
+                >
+                  {accentColorOptions.map((option) => {
+                    const isActive = accentColor === option.value;
+                    const isLocked = !hasUnlimitedColors && !isFreeAccentColor(option.value);
+                    return (
+                      <TouchableOpacity
+                        key={option.value}
+                        style={[
+                          styles.colorOption,
+                          swatchMetrics.frame,
+                          { borderColor: isActive ? option.color : 'transparent' },
+                        ]}
+                        hitSlop={swatchMetrics.hitSlop}
+                        onPress={() => {
+                          void handleSelectAccentOption(option.value);
+                        }}
+                        accessibilityRole="button"
+                        accessibilityLabel={option.name}
+                        accessibilityState={{ selected: isActive }}
+                      >
+                        {option.isCustom ? (
+                          <View style={[styles.customSwatchOuter, swatchMetrics.customOuter]}>
+                            <LinearGradient
+                              colors={[
+                                '#FF3B30',
+                                '#FF9500',
+                                '#FFCC00',
+                                '#34C759',
+                                '#30B0C7',
+                                '#007AFF',
+                                '#AF52DE',
+                                '#FF2D55',
+                                '#FF3B30',
+                              ]}
+                              start={{ x: 0, y: 0 }}
+                              end={{ x: 1, y: 1 }}
+                              style={[styles.colorWheelRing, swatchMetrics.ring]}
+                            />
+                            <View
+                              style={[
+                                styles.customSwatchInner,
+                                swatchMetrics.customInner,
+                                { backgroundColor: option.color },
+                              ]}
+                            />
+                            {isLocked && (
+                              <View style={[styles.customCheckBadge, swatchMetrics.badge]}>
+                                <Ionicons name="lock-closed" size={swatchMetrics.lock} color="#FFFFFF" />
+                              </View>
+                            )}
+                          </View>
+                        ) : (
+                          <View
                           style={[
-                            styles.customSwatchInner,
-                            swatchMetrics.customInner,
+                            styles.presetSwatchInner,
+                            swatchMetrics.presetInner,
                             { backgroundColor: option.color },
                           ]}
-                        />
-                        {isActive && (
-                          <View style={[styles.customCheckBadge, swatchMetrics.badge]}>
-                            <Ionicons name="checkmark" size={swatchMetrics.customCheck} color="#FFFFFF" />
+                          >
+                            {isLocked && !isActive && (
+                              <Ionicons name="lock-closed" size={swatchMetrics.lock} color="#FFFFFF" />
+                            )}
                           </View>
                         )}
-                        {isLocked && (
-                          <View style={[styles.customCheckBadge, swatchMetrics.badge]}>
-                            <Ionicons name="lock-closed" size={swatchMetrics.lock} color="#FFFFFF" />
-                          </View>
-                        )}
-                      </View>
-                    ) : (
-                      <View
-                      style={[
-                        styles.presetSwatchInner,
-                        swatchMetrics.presetInner,
-                        { backgroundColor: option.color },
-                      ]}
-                      >
-                        {isActive && (
-                          <Ionicons name="checkmark" size={swatchMetrics.check} color="#FFFFFF" />
-                        )}
-                        {isLocked && !isActive && (
-                          <Ionicons name="lock-closed" size={swatchMetrics.lock} color="#FFFFFF" />
-                        )}
-                      </View>
-                    )}
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </View>
-        </View>
-
-        <ReminderSettings />
-
-        <View style={styles.section}>
-          <TouchableOpacity
-            style={[styles.settingItem, { backgroundColor: colors.card }]}
-            onPress={() => setShowSubscriptionModal(true)}
-          >
-            <View style={styles.settingLeading}>
-              <View style={styles.settingIconSlot}>
-                <Ionicons
-                  name={isPro ? 'diamond' : 'diamond-outline'}
-                  size={SETTINGS_ICON_SIZE}
-                  color={colors.primary}
-                />
-              </View>
-              <View style={styles.settingTextColumn}>
-                <Text
-                  style={[styles.settingText, styles.settingPrimaryLabel, { color: colors.text }]}
-                  numberOfLines={1}
-                >
-                  Subscription
-                </Text>
-                <Text
-                  style={[styles.userEmail, styles.settingSecondaryText, { color: colors.secondary }]}
-                >
-                  {subscriptionStatusLabel}
-                </Text>
-              </View>
-            </View>
-            <Ionicons name="chevron-forward" size={20} color={colors.secondary} />
-          </TouchableOpacity>
-        </View>
-
-        <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>Account</Text>
-          <TouchableOpacity 
-            style={[styles.settingItem, { backgroundColor: colors.card }]}
-            onPress={() => router.push('/editprofile')}
-          >
-            <View style={styles.settingLeading}>
-              <View style={styles.settingIconSlot}>
-                <Ionicons name="person-outline" size={SETTINGS_ICON_SIZE} color={colors.text} />
-              </View>
-              <View style={styles.settingTextColumn}>
-                <Text
-                  style={[styles.settingText, styles.settingPrimaryLabel, { color: colors.text }]}
-                  numberOfLines={1}
-                >
-                  {userProfile?.firstName || user?.email || 'User'}
-                </Text>
-                <Text style={[styles.userEmail, styles.settingSecondaryText, { color: colors.secondary }]}>
-                  {user?.email}
-                </Text>
-              </View>
-            </View>
-            <Ionicons name="chevron-forward" size={20} color={colors.secondary} />
-          </TouchableOpacity>
-        
-       {/* Logout button */}
-          <TouchableOpacity
-            style={[styles.logoutButton, { backgroundColor: '#5e5d5d' }]}
-            onPress={handleLogout}
-          >
-            <Ionicons name="log-out-outline" size={20} color="white" />
-            <Text style={styles.logoutText}>Logout</Text>
-          </TouchableOpacity>
-
-        {/* Delete Account button */}
-          <TouchableOpacity
-            style={[styles.logoutButton, { backgroundColor: '#FF3B30' }]}
-            onPress={handleDeleteAccount}
-          >
-            <Ionicons name="skull-outline" size={20} color="white" />
-            <Text style={styles.logoutText}>Delete Account</Text>
-          </TouchableOpacity>
-        </View>
-
-        <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>About</Text>
-          <View style={[styles.settingItem, { borderBottomColor: colors.border }]}>
-            <View style={styles.settingInfo}>
-              <Ionicons name="information-circle-outline" size={24} color={colors.text} />
-              <Text style={[styles.settingText, { color: colors.text }]}>Version</Text>
-            </View>
-            <Text style={[styles.settingValue, { color: colors.text }]}>
-              {Constants.expoConfig?.version ?? ''}
-            </Text>
-          </View>
-        </View>
-
-        {isDemoMode() && (
-          <View style={styles.section}>
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>Screenshots</Text>
-            <TouchableOpacity
-              style={[styles.settingItem, { backgroundColor: colors.card }]}
-              onPress={() => {
-                requestStreakPreview();
-                router.push('/(tabs)/dashboard');
-              }}
-            >
-              <View style={styles.settingInfo}>
-                <Ionicons name="flame-outline" size={24} color={colors.primary} />
-                <View style={styles.userInfo}>
-                  <Text style={[styles.settingText, { color: colors.text }]}>Preview streak card</Text>
-                  <Text style={[styles.userEmail, { color: colors.secondary }]}>
-                    Opens the share screen without checking every habit
-                  </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
                 </View>
               </View>
-              <Ionicons name="chevron-forward" size={20} color={colors.secondary} />
-            </TouchableOpacity>
+            </SettingsCard>
           </View>
-        )}
+
+          <ReminderSettings />
+
+          <View style={styles.section}>
+            <Text style={[type.settingsGroupLabel, styles.groupLabel, { color: colors.textMuted }]}>
+              Account
+            </Text>
+            <SettingsCard>
+              <SettingsRow
+                label="Subscription"
+                value={subscriptionStatusLabel}
+                showChevron
+                onPress={() => setShowSubscriptionModal(true)}
+              />
+              <SettingsRow
+                label={userProfile?.firstName || user?.email || 'User'}
+                subtitle={user?.email}
+                showChevron
+                onPress={() => router.push('/editprofile')}
+              />
+            </SettingsCard>
+          </View>
+
+          <View style={styles.section}>
+            <SettingsCard>
+              <SettingsRow label="Log out" onPress={handleLogout} />
+              <SettingsRow
+                label="Delete account"
+                labelColor={colors.danger}
+                onPress={handleDeleteAccount}
+              />
+            </SettingsCard>
+          </View>
+
+          <View style={styles.section}>
+            <Text style={[type.settingsGroupLabel, styles.groupLabel, { color: colors.textMuted }]}>
+              About
+            </Text>
+            <SettingsCard>
+              <SettingsRow
+                label="Version"
+                value={Constants.expoConfig?.version ?? ''}
+              />
+            </SettingsCard>
+          </View>
+
+          {isDemoMode() && (
+            <View style={styles.section}>
+              <Text style={[type.settingsGroupLabel, styles.groupLabel, { color: colors.textMuted }]}>
+                Screenshots
+              </Text>
+              <SettingsCard>
+                <SettingsRow
+                  label="Preview streak card"
+                  subtitle="Opens the share screen without checking every habit"
+                  showChevron
+                  onPress={() => {
+                    requestStreakPreview();
+                    router.push('/(tabs)/dashboard');
+                  }}
+                />
+              </SettingsCard>
+            </View>
+          )}
+        </View>
       </ScrollView>
 
       {/* HEX Code Color Picker Modal */}
@@ -536,8 +501,8 @@ export default function SettingsScreen() {
           >
             <View style={[styles.colorPickerContent, { backgroundColor: colors.card }]}>
               <Ionicons name="color-palette-outline" size={40} color={colors.primary} style={styles.modalIcon} />
-              <Text style={[styles.modalTitle, { color: colors.text }]}>Choose Accent Color</Text>
-              <Text style={[styles.modalMessage, { color: colors.secondary }]}>
+              <Text style={[type.sectionHeading, styles.modalTitle, { color: colors.text }]}>Choose Accent Color</Text>
+              <Text style={[type.description, styles.modalMessage, { color: colors.textMuted }]}>
                 Tap a color below or enter a custom HEX value.
               </Text>
 
@@ -551,18 +516,18 @@ export default function SettingsScreen() {
                       style={[
                         styles.presetSwatch,
                         { backgroundColor: normalized },
-                        isSelected && styles.selectedPreset,
+                        isSelected && [styles.selectedPreset, { borderColor: colors.text }],
                       ]}
                       onPress={() => handleSelectPreset(normalized)}
                     >
-                      {isSelected && <Ionicons name="checkmark" size={16} color="#FFFFFF" />}
+                      {isSelected && <Ionicons name="checkmark" size={16} color={onAccentFor(normalized)} />}
                     </TouchableOpacity>
                   );
                 })}
               </View>
 
-              <View style={[styles.hexInputContainer, { borderColor: colors.border }]}>
-                <Text style={[styles.hexLabel, { color: colors.secondary }]}>HEX</Text>
+              <View style={[styles.hexInputContainer, { borderColor: colors.hairline }]}>
+                <Text style={[type.settingsGroupLabel, { color: colors.textMuted }]}>HEX</Text>
                 <TextInput
                   value={hexInput}
                   onChangeText={(text) => {
@@ -572,25 +537,27 @@ export default function SettingsScreen() {
                       setTempCustomColor(normalizeHex(formatted));
                     }
                   }}
-                  style={[styles.hexInput, { color: colors.text }]}
+                  style={[type.dateLine, styles.hexInput, { color: colors.text }]}
                   autoCapitalize="characters"
                   autoCorrect={false}
                   maxLength={7}
                   placeholder="#FF6B6B"
-                  placeholderTextColor={colors.secondary}
+                  placeholderTextColor={colors.textMuted}
                 />
-                <View style={[styles.hexPreview, { backgroundColor: tempCustomColor }]} />
+                <View style={[styles.hexPreview, { backgroundColor: tempCustomColor, borderColor: colors.hairline }]} />
               </View>
               {!isValidHex && (
-                <Text style={styles.validationText}>Enter a valid 6-digit HEX code (e.g., #FF6B6B).</Text>
+                <Text style={[type.caption, styles.validationText, { color: colors.danger }]}>
+                  Enter a valid 6-digit HEX code (e.g., #FF6B6B).
+                </Text>
               )}
 
               <View style={styles.modalButtonContainer}>
                 <TouchableOpacity
-                  style={[styles.modalButton, { backgroundColor: colors.border }]}
+                  style={[styles.modalButton, { backgroundColor: colors.hairline }]}
                   onPress={() => setShowColorPicker(false)}
                 >
-                  <Text style={[styles.modalButtonText, { color: colors.text }]}>Cancel</Text>
+                  <Text style={[type.rowLabel, { color: colors.text }]}>Cancel</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={[
@@ -608,7 +575,7 @@ export default function SettingsScreen() {
                   }}
                   disabled={!isValidHex}
                 >
-                  <Text style={styles.modalButtonText}>Use Color</Text>
+                  <Text style={[type.rowLabel, { color: useColorText }]}>Use Color</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -629,56 +596,38 @@ export default function SettingsScreen() {
             style={StyleSheet.absoluteFill}
           />
           <View style={[styles.modalContent, styles.subscriptionModal, { backgroundColor: colors.card }]}>
-            <Text style={[styles.modalTitle, { color: colors.text }]}>Subscription</Text>
-            <View style={[styles.settingItem, styles.subscriptionModalItem, { backgroundColor: colors.background }]}>
-              <View style={styles.settingInfo}>
-                <Ionicons
-                  name={isPro ? 'diamond' : 'diamond-outline'}
-                  size={24}
-                  color={colors.primary}
-                />
-                <View style={styles.userInfo}>
-                  <Text style={[styles.settingText, { color: colors.text }]}>{subscriptionStatusLabel}</Text>
-                  <Text style={[styles.userEmail, { color: colors.secondary }]}>
-                    {isPro ? 'Full access unlocked' : 'Upgrade for the full experience'}
-                  </Text>
-                </View>
-              </View>
+            <Text style={[type.sectionHeading, styles.modalTitle, { color: colors.text }]}>Subscription</Text>
+            <View style={[styles.subscriptionStatus, { backgroundColor: colors.background }]}>
+              <Text style={[type.rowLabel, { color: colors.text }]}>{subscriptionStatusLabel}</Text>
+              <Text style={[type.description, { color: colors.textMuted }]}>
+                {isPro ? 'Full access unlocked' : 'Upgrade for the full experience'}
+              </Text>
             </View>
 
             {!isPro && (
               <TouchableOpacity
-                style={[styles.settingItem, styles.subscriptionModalItem, { backgroundColor: colors.background }]}
+                style={[styles.subscriptionModalItem, { backgroundColor: colors.background }]}
                 onPress={() => queueSubscriptionAction(() => void presentPaywall())}
               >
-                <View style={styles.settingInfo}>
-                  <Ionicons name="sparkles-outline" size={24} color={colors.primary} />
-                  <Text style={[styles.settingText, { color: colors.text }]}>Upgrade to Pro</Text>
-                </View>
-                <Ionicons name="chevron-forward" size={20} color={colors.secondary} />
+                <Text style={[type.rowLabel, { color: colors.text }]}>Upgrade to Premium</Text>
+                <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
               </TouchableOpacity>
             )}
 
             <TouchableOpacity
-              style={[styles.settingItem, styles.subscriptionModalItem, { backgroundColor: colors.background }]}
+              style={[styles.subscriptionModalItem, { backgroundColor: colors.background }]}
               onPress={() => queueSubscriptionAction(() => void presentCustomerCenter())}
             >
-              <View style={styles.settingInfo}>
-                <Ionicons name="card-outline" size={24} color={colors.text} />
-                <Text style={[styles.settingText, { color: colors.text }]}>Manage subscription</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={20} color={colors.secondary} />
+              <Text style={[type.rowLabel, { color: colors.text }]}>Manage subscription</Text>
+              <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={[styles.settingItem, styles.subscriptionModalItem, { backgroundColor: colors.background }]}
+              style={[styles.subscriptionModalItem, { backgroundColor: colors.background }]}
               onPress={() => queueSubscriptionAction(() => void restorePurchases())}
             >
-              <View style={styles.settingInfo}>
-                <Ionicons name="refresh-outline" size={24} color={colors.text} />
-                <Text style={[styles.settingText, { color: colors.text }]}>Restore purchases</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={20} color={colors.secondary} />
+              <Text style={[type.rowLabel, { color: colors.text }]}>Restore purchases</Text>
+              <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
             </TouchableOpacity>
           </View>
         </View>
@@ -693,23 +642,22 @@ export default function SettingsScreen() {
       >
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { backgroundColor: colors.card }]}>
-            <Ionicons name="log-out-outline" size={48} color="#FF3B30" style={styles.modalIcon} />
-            <Text style={[styles.modalTitle, { color: colors.text }]}>Logout</Text>
-            <Text style={[styles.modalMessage, { color: colors.secondary }]}>
+            <Text style={[type.sectionHeading, styles.modalTitle, { color: colors.text }]}>Logout</Text>
+            <Text style={[type.description, styles.modalMessage, { color: colors.textMuted }]}>
               Are you sure you want to logout?
             </Text>
             <View style={styles.modalButtonContainer}>
               <TouchableOpacity
-                style={[styles.modalButton, { backgroundColor: colors.border }]}
+                style={[styles.modalButton, { backgroundColor: colors.hairline }]}
                 onPress={() => setShowLogoutModal(false)}
               >
-                <Text style={[styles.modalButtonText, { color: colors.text }]}>Cancel</Text>
+                <Text style={[type.rowLabel, { color: colors.text }]}>Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={[styles.modalButton, { backgroundColor: '#FF3B30' }]}
+                style={[styles.modalButton, { backgroundColor: colors.danger }]}
                 onPress={confirmLogout}
               >
-                <Text style={styles.modalButtonText}>Logout</Text>
+                <Text style={[type.rowLabel, { color: '#FFFFFF' }]}>Logout</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -725,23 +673,22 @@ export default function SettingsScreen() {
       >
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { backgroundColor: colors.card }]}>
-            <Ionicons name="log-out-outline" size={48} color="#FF3B30" style={styles.modalIcon} />
-            <Text style={[styles.modalTitle, { color: colors.text }]}>Delete Account</Text>
-            <Text style={[styles.modalMessage, { color: colors.secondary }]}>
+            <Text style={[type.sectionHeading, styles.modalTitle, { color: colors.text }]}>Delete Account</Text>
+            <Text style={[type.description, styles.modalMessage, { color: colors.textMuted }]}>
               Are you sure you want to delete your account and all related data? This cannot be undone.
             </Text>
             <View style={styles.modalButtonContainer}>
               <TouchableOpacity
-                style={[styles.modalButton, { backgroundColor: colors.border }]}
+                style={[styles.modalButton, { backgroundColor: colors.hairline }]}
                 onPress={() => setShowDeleteAccountModal(false)}
               >
-                <Text style={[styles.modalButtonText, { color: colors.text }]}>Cancel</Text>
+                <Text style={[type.rowLabel, { color: colors.text }]}>Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={[styles.modalButton, { backgroundColor: '#FF3B30' }]}
+                style={[styles.modalButton, { backgroundColor: colors.danger }]}
                 onPress={confirmDeleteAccount}
               >
-                <Text style={styles.modalButtonText}>Delete Account</Text>
+                <Text style={[type.rowLabel, { color: '#FFFFFF' }]}>Delete Account</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -756,112 +703,39 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   header: {
-    padding: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(0, 0, 0, 0.1)',
-  },
-  headerTitle: {
-    fontSize: 24,
-    fontWeight: 'bold',
+    paddingHorizontal: 22,
+    paddingTop: 8,
+    paddingBottom: 16,
   },
   scrollView: {
     flex: 1,
   },
+  scrollContent: {
+    paddingBottom: 120,
+    alignItems: 'center',
+  },
+  content: {
+    width: '100%',
+    maxWidth: 640,
+  },
   section: {
-    padding: 16,
+    paddingHorizontal: 16,
+    paddingBottom: 20,
   },
-  sectionTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    marginBottom: 16,
+  groupLabel: {
+    marginBottom: 8,
+    paddingHorizontal: 6,
   },
-  settingItem: {
+  accentRow: {
+    minHeight: 56,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 16,
-    borderRadius: 8,
-    marginBottom: 12,
-  },
-  settingInfo: {
-    flex: 1,
-    marginRight: 16,
-  },
-  settingTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    marginBottom: 4,
-  },
-  settingDescription: {
-    fontSize: 14,
-  },
-  settingText: {
-    fontSize: 16,
-    marginLeft: SETTINGS_LABEL_GAP,
-  },
-  settingLeading: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: SETTINGS_LABEL_GAP,
-    marginRight: 16,
-  },
-  settingIconSlot: {
-    width: SETTINGS_ICON_SIZE,
-    height: SETTINGS_ICON_SIZE,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  settingTextColumn: {
-    flex: 1,
-    minWidth: 0,
-  },
-  settingPrimaryLabel: {
-    marginLeft: 0,
-    lineHeight: SETTINGS_ICON_SIZE,
-    includeFontPadding: false,
-  },
-  settingSecondaryText: {
-    marginLeft: 0,
-  },
-  accentSettingItem: {
-    gap: SETTINGS_LABEL_GAP,
-  },
-  accentLabelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexShrink: 0,
-    gap: SETTINGS_LABEL_GAP,
+    gap: 12,
   },
   accentLabel: {
-    flexShrink: 1,
-    marginLeft: 0,
-  },
-  settingValue: {
-    fontSize: 16,
-    opacity: 0.7,
-  },
-  userInfo: {
-    marginLeft: 12,
-  },
-  userEmail: {
-    fontSize: 14,
-    marginTop: 2,
-  },
-  logoutButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 16,
-    borderRadius: 12,
-    marginTop: 12,
-    gap: 8,
-  },
-  logoutText: {
-    color: 'white',
-    fontSize: 16,
-    fontWeight: '600',
+    flexShrink: 0,
   },
   colorOptions: {
     flex: 1,
@@ -878,7 +752,7 @@ const styles = StyleSheet.create({
     borderRadius: ACCENT_SWATCH_MAX / 2,
     justifyContent: 'center',
     alignItems: 'center',
-    borderWidth: 1,
+    borderWidth: 2,
     borderColor: 'transparent',
   },
   presetSwatchInner: {
@@ -920,18 +794,13 @@ const styles = StyleSheet.create({
     padding: 4,
   },
   colorPickerContent: {
-    borderRadius: 16,
+    borderRadius: 20,
     padding: 24,
     width: '100%',
     maxWidth: 420,
     maxHeight: '90%',
     alignItems: 'center',
     gap: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 8,
   },
   presetGrid: {
     flexDirection: 'row',
@@ -948,7 +817,6 @@ const styles = StyleSheet.create({
   },
   selectedPreset: {
     borderWidth: 2,
-    borderColor: '#FFFFFF',
   },
   hexInputContainer: {
     width: '100%',
@@ -960,24 +828,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
   },
-  hexLabel: {
-    fontSize: 14,
-    fontWeight: '600',
-  },
   hexInput: {
     flex: 1,
-    fontSize: 16,
   },
   hexPreview: {
     width: 32,
     height: 32,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.4)',
   },
   validationText: {
-    fontSize: 12,
-    color: '#FF3B30',
     alignSelf: 'flex-start',
     paddingHorizontal: 4,
   },
@@ -991,38 +851,38 @@ const styles = StyleSheet.create({
   subscriptionModal: {
     alignItems: 'stretch',
   },
-  subscriptionModalItem: {
+  subscriptionStatus: {
+    borderRadius: 12,
+    padding: 16,
     marginBottom: 8,
+    gap: 4,
+  },
+  subscriptionModalItem: {
+    minHeight: 56,
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    marginBottom: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   modalContent: {
-    borderRadius: 16,
+    borderRadius: 20,
     padding: 24,
     width: '100%',
     maxWidth: 400,
     alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 4,
-    },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 8,
   },
   modalIcon: {
-    marginBottom: 16,
+    marginBottom: 8,
   },
   modalTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
     marginBottom: 12,
     textAlign: 'center',
   },
   modalMessage: {
-    fontSize: 16,
     textAlign: 'center',
     marginBottom: 24,
-    lineHeight: 22,
   },
   modalButtonContainer: {
     flexDirection: 'row',
@@ -1031,47 +891,10 @@ const styles = StyleSheet.create({
   },
   modalButton: {
     flex: 1,
+    minHeight: 44,
     padding: 16,
     borderRadius: 12,
     alignItems: 'center',
-  },
-  modalButtonText: {
-    color: 'white',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  timePickerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 4,
-  },
-  timeDisplay: {
-    fontSize: 16,
-    fontWeight: '600',
-    marginTop: 4,
-  },
-  timePickerModal: {
-    borderRadius: 16,
-    padding: 20,
-    width: '100%',
-    maxWidth: 400,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 8,
-  },
-  timePickerHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  closeButton: {
-    padding: 8,
-  },
-  closeButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
+    justifyContent: 'center',
   },
 });

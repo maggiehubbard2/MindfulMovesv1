@@ -1,4 +1,7 @@
 import HabitList from '@/components/HabitList';
+import HabitProgress from '@/components/ui/HabitProgress';
+import ScreenTitle from '@/components/ui/ScreenTitle';
+import { type } from '@/constants/typography';
 import { useAuth } from '@/context/AuthContext';
 import { useHabits } from '@/context/HabitsContext';
 import { ThemeContextType, useTheme } from '@/context/ThemeContext';
@@ -26,6 +29,7 @@ export default function HabitsScreen() {
   const selectedDateNormalized = new Date(selectedDate);
   selectedDateNormalized.setHours(0, 0, 0, 0);
   const isToday = selectedDateNormalized.getTime() === today.getTime();
+  const doneCount = displayHabits.filter((habit) => habit.completed).length;
   
   const formatDate = (date: Date) => {
     const options: Intl.DateTimeFormatOptions = { 
@@ -87,12 +91,13 @@ export default function HabitsScreen() {
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <SafeAreaView style={styles.safeArea} edges={['top']}>
         <StatusBar style={isDarkMode ? 'light' : 'dark'} />
-        <View style={[styles.header, { backgroundColor: colors.card }]}>
+        <View style={styles.content}>
+        <View style={styles.header}>
           <View style={styles.headerTop}>
             <View style={styles.headerTextContainer}>
-              <Text style={[styles.greeting, { color: colors.text }]}>
-                {userProfile?.firstName ? `${userProfile.firstName}'s Habits` : 'Your Habits'}
-              </Text>
+              <ScreenTitle numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
+                {userProfile?.firstName ? `${userProfile.firstName}'s habits` : 'Your habits'}
+              </ScreenTitle>
             </View>
             <TouchableOpacity
               style={[styles.addButton, { backgroundColor: colors.primary }]}
@@ -101,8 +106,10 @@ export default function HabitsScreen() {
                   router.push('/addhabit');
                 }
               }}
+              accessibilityRole="button"
+              accessibilityLabel="Add habit"
             >
-              <Ionicons name="add" size={24} color="white" />
+              <Ionicons name="add" size={24} color={colors.onAccent} />
             </TouchableOpacity>
           </View>
         </View>
@@ -113,11 +120,14 @@ export default function HabitsScreen() {
             style={styles.dateNavButton}
             onPress={() => navigateDate(-1)}
             disabled={!canNavigateBack()}
+            accessibilityRole="button"
+            accessibilityLabel="Previous day"
           >
             <Ionicons 
               name="chevron-back" 
               size={20} 
-              color={canNavigateBack() ? colors.primary : colors.secondary} 
+              color={colors.textMuted}
+              style={{ opacity: canNavigateBack() ? 1 : 0.35 }}
             />
           </TouchableOpacity>
           
@@ -125,12 +135,12 @@ export default function HabitsScreen() {
             style={styles.dateButton}
             onPress={() => setShowDatePicker(true)}
           >
-            <Text style={[styles.dateText, { color: colors.text }]}>
+            <Text style={[type.monthName, { color: colors.text }]}>
               {getDateLabel(selectedDate)}
             </Text>
             {!isEditable && (
-              <Text style={[styles.viewOnlyLabel, { color: colors.secondary }]}>
-                (View Only)
+              <Text style={[type.caption, { color: colors.textMuted }]}>
+                View only
               </Text>
             )}
           </TouchableOpacity>
@@ -139,19 +149,31 @@ export default function HabitsScreen() {
             style={styles.dateNavButton}
             onPress={() => navigateDate(1)}
             disabled={!canNavigateForward()}
+            accessibilityRole="button"
+            accessibilityLabel="Next day"
           >
             <Ionicons 
               name="chevron-forward" 
               size={20} 
-              color={canNavigateForward() ? colors.primary : colors.secondary} 
+              color={colors.textMuted}
+              style={{ opacity: canNavigateForward() ? 1 : 0.35 }}
             />
           </TouchableOpacity>
         </View>
+
+        <View style={styles.progressWrap}>
+          <HabitProgress
+            label="Done"
+            done={doneCount}
+            total={displayHabits.length}
+            mutedLabel
+          />
+        </View>
         
         {!isEditable && (
-          <View style={[styles.warningBanner, { backgroundColor: colors.primary + '20' }]}>
-            <Ionicons name="information-circle" size={16} color={colors.primary} />
-            <Text style={[styles.warningText, { color: colors.text }]}>
+          <View style={[styles.warningBanner, { backgroundColor: colors.card }]}>
+            <Ionicons name="information-circle" size={16} color={colors.textMuted} />
+            <Text style={[type.caption, styles.warningText, { color: colors.text }]}>
               {isAdmin
                 ? 'Future dates cannot be edited'
                 : 'You can only edit habits from today and up to 2 days prior'}
@@ -160,9 +182,9 @@ export default function HabitsScreen() {
         )}
 
         {isAdmin && isEditable && !isToday && (
-          <View style={[styles.warningBanner, { backgroundColor: colors.primary + '20' }]}>
-            <Ionicons name="shield-checkmark" size={16} color={colors.primary} />
-            <Text style={[styles.warningText, { color: colors.text }]}>
+          <View style={[styles.warningBanner, { backgroundColor: colors.card }]}>
+            <Ionicons name="shield-checkmark" size={16} color={colors.textMuted} />
+            <Text style={[type.caption, styles.warningText, { color: colors.text }]}>
               Admin mode: editing habits for {getDateLabel(selectedDate)}
             </Text>
           </View>
@@ -176,20 +198,7 @@ export default function HabitsScreen() {
           onReorderHabits={reorderHabits}
           isEditable={isEditable}
         />
-        
-        {/* Floating Action Button - only show for today */}
-        {isToday && (
-          <TouchableOpacity
-            style={[styles.fab, { backgroundColor: colors.primary }]}
-            onPress={async () => {
-              if (await ensureCanAddHabit()) {
-                router.push('/addhabit');
-              }
-            }}
-          >
-            <Ionicons name="add" size={28} color="white" />
-          </TouchableOpacity>
-        )}
+        </View>
         
         {/* Date Picker Modal */}
         <Modal
@@ -201,7 +210,7 @@ export default function HabitsScreen() {
           <View style={styles.modalOverlay}>
             <View style={[styles.modalContent, { backgroundColor: colors.background }]}>
               <View style={styles.modalHeader}>
-                <Text style={[styles.modalTitle, { color: colors.text }]}>Select Date</Text>
+                <Text style={[type.sectionHeading, { color: colors.text }]}>Select Date</Text>
                 <TouchableOpacity
                   onPress={() => setShowDatePicker(false)}
                   style={styles.closeButton}
@@ -241,7 +250,7 @@ export default function HabitsScreen() {
                         style={[styles.doneButton, { backgroundColor: colors.primary }]}
                         onPress={() => setShowDatePicker(false)}
                       >
-                        <Text style={styles.doneButtonText}>Done</Text>
+                        <Text style={[type.rowLabel, { color: colors.onAccent }]}>Done</Text>
                       </TouchableOpacity>
                     )}
                   </>
@@ -260,7 +269,7 @@ export default function HabitsScreen() {
                           styles.dateOption,
                           {
                             backgroundColor: isSelected ? colors.primary : colors.card,
-                            borderColor: colors.border,
+                            borderColor: colors.hairline,
                           }
                         ]}
                         onPress={() => {
@@ -269,15 +278,15 @@ export default function HabitsScreen() {
                         }}
                       >
                         <Text style={[
-                          styles.dateOptionText,
-                          { color: isSelected ? 'white' : colors.text }
+                          type.habitName,
+                          { color: isSelected ? colors.onAccent : colors.text }
                         ]}>
                           {daysOffset === 0 ? 'Today' : daysOffset === -1 ? 'Yesterday' : formatDate(date)}
                         </Text>
                         {!canEdit && (
                           <Text style={[
-                            styles.dateOptionSubtext,
-                            { color: isSelected ? 'rgba(255,255,255,0.7)' : colors.secondary }
+                            type.caption,
+                            { color: isSelected ? colors.onAccent : colors.textMuted }
                           ]}>
                             View Only
                           </Text>
@@ -302,24 +311,25 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
   },
+  content: {
+    flex: 1,
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
+  },
   header: {
-    padding: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(0, 0, 0, 0.1)',
+    paddingHorizontal: 22,
+    paddingTop: 8,
+    paddingBottom: 16,
   },
   headerTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
+    alignItems: 'center',
   },
   headerTextContainer: {
     flex: 1,
     marginRight: 12,
-  },
-  greeting: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    marginBottom: 4,
   },
   addButton: {
     width: 44,
@@ -327,38 +337,33 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
-    shadowOpacity: 0.2,
-    shadowRadius: 4,
-    elevation: 4,
   },
   dateSelector: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(0, 0, 0, 0.1)',
+    marginHorizontal: 16,
+    borderRadius: 18,
+    paddingHorizontal: 4,
+    minHeight: 56,
   },
   dateNavButton: {
-    padding: 8,
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   dateButton: {
     flex: 1,
     alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 44,
     paddingVertical: 8,
   },
-  dateText: {
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  viewOnlyLabel: {
-    fontSize: 12,
-    marginTop: 2,
+  progressWrap: {
+    paddingHorizontal: 22,
+    paddingTop: 16,
+    paddingBottom: 8,
   },
   warningBanner: {
     flexDirection: 'row',
@@ -366,31 +371,11 @@ const styles = StyleSheet.create({
     padding: 12,
     marginHorizontal: 16,
     marginTop: 8,
-    borderRadius: 8,
+    borderRadius: 12,
     gap: 8,
   },
   warningText: {
-    fontSize: 12,
     flex: 1,
-  },
-  fab: {
-    position: 'absolute',
-    right: 20,
-    bottom: 80, // Adjusted to be above tab bar
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 4,
-    },
-    shadowOpacity: 0.3,
-    shadowRadius: 6,
-    elevation: 8,
-    zIndex: 1000, // Added zIndex for visibility
   },
   modalOverlay: {
     flex: 1,
@@ -404,11 +389,6 @@ const styles = StyleSheet.create({
     padding: 24,
     width: '100%',
     maxWidth: 400,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 8,
   },
   modalHeader: {
     flexDirection: 'row',
@@ -416,12 +396,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 20,
   },
-  modalTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
-  },
   closeButton: {
-    padding: 4,
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   dateOptions: {
     gap: 12,
@@ -431,28 +410,17 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     alignItems: 'center',
-  },
-  dateOptionText: {
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  dateOptionSubtext: {
-    fontSize: 12,
-    marginTop: 4,
+    minHeight: 44,
   },
   adminDatePicker: {
     width: '100%',
   },
   doneButton: {
+    minHeight: 44,
     paddingVertical: 14,
     borderRadius: 12,
     alignItems: 'center',
+    justifyContent: 'center',
     marginTop: 8,
   },
-  doneButtonText: {
-    color: 'white',
-    fontSize: 16,
-    fontWeight: '600',
-  },
 });
-

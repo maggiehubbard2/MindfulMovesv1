@@ -1,8 +1,9 @@
+import SettingsCard from '@/components/ui/SettingsCard';
+import SettingsRow from '@/components/ui/SettingsRow';
+import { type } from '@/constants/typography';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
 import {
-  BUILTIN_NUDGES,
-  formatClock,
   formatDisplayTime,
   timeStringToDate,
   dateToTimeString,
@@ -10,7 +11,6 @@ import {
 import {
   EMPTY_PREFS,
   ensureReminderPreferences,
-  reminderSummary,
   setCustomReminderEnabled,
   setCustomReminderTime,
   setDailyRemindersEnabled,
@@ -21,7 +21,6 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useState } from 'react';
 import { Alert, Modal, Platform, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 
 export default function ReminderSettings() {
   const { colors } = useTheme();
@@ -122,75 +121,50 @@ export default function ReminderSettings() {
 
   return (
     <View style={styles.section}>
-      <Text style={[styles.sectionTitle, { color: colors.text }]}>Notifications</Text>
+      <Text style={[type.settingsGroupLabel, styles.groupLabel, { color: colors.textMuted }]}>
+        Reminders
+      </Text>
 
-      <View style={[styles.settingItem, { backgroundColor: colors.card }]}>
-        <View style={styles.settingInfo}>
-          <Text style={[styles.settingTitle, { color: colors.text }]}>Daily Reminders</Text>
-          <Text style={[styles.settingDescription, { color: colors.secondary }]}>
-            {ready ? reminderSummary(prefs) : 'Turns every habit reminder on or off.'}
-          </Text>
-        </View>
-        <Switch
-          value={prefs.remindersEnabled}
-          onValueChange={toggleDaily}
-          disabled={!ready || !user}
-          trackColor={{ false: '#767577', true: colors.primary }}
-          thumbColor="#f4f3f4"
-        />
-      </View>
-
-      {prefs.remindersEnabled && (
-        <>
-          <View style={[styles.infoCard, { backgroundColor: colors.card }]}>
-            <Text style={[styles.settingTitle, { color: colors.text }]}>Daily Nudges</Text>
-            {BUILTIN_NUDGES.map((nudge) => (
-              <Text key={nudge.id} style={[styles.nudgeLine, { color: colors.secondary }]}>
-                {nudge.label} — {formatClock(nudge.hour, nudge.minute)}
-              </Text>
-            ))}
-            <Text style={[styles.nudgeNote, { color: colors.secondary }]}>
-              These reminders are set for you.
-            </Text>
-          </View>
-
-          <View style={[styles.settingItem, { backgroundColor: colors.card }]}>
-            <View style={styles.settingInfo}>
-              <Text style={[styles.settingTitle, { color: colors.text }]}>
-                Add a Custom Reminder (Optional)
-              </Text>
-              <Text style={[styles.settingDescription, { color: colors.secondary }]}>
-                Want an extra nudge? Choose a time that works for you.
-              </Text>
-            </View>
+      <SettingsCard>
+        <SettingsRow
+          label="Daily reminders"
+          control={
             <Switch
-              value={prefs.customReminderEnabled}
-              onValueChange={toggleCustom}
-              trackColor={{ false: '#767577', true: colors.primary }}
-              thumbColor="#f4f3f4"
+              value={prefs.remindersEnabled}
+              onValueChange={toggleDaily}
+              disabled={!ready || !user}
+              trackColor={{ false: colors.control, true: colors.primary }}
             />
-          </View>
-
-          {prefs.customReminderEnabled && (
-            <TouchableOpacity
-              style={[styles.settingItem, { backgroundColor: colors.card }]}
-              onPress={openPicker}
-              activeOpacity={0.7}
-            >
-              <View style={styles.settingInfo}>
-                <View style={styles.timePickerRow}>
-                  <Ionicons name="time-outline" size={20} color={colors.text} />
-                  <Text style={[styles.settingText, { color: colors.text }]}>Reminder Time</Text>
-                </View>
-                <Text style={[styles.timeDisplay, { color: colors.primary }]}>
-                  {formatDisplayTime(prefs.customReminderTime)}
-                </Text>
+          }
+        />
+        {prefs.remindersEnabled ? (
+          <SettingsRow
+            label="Custom reminder time"
+            control={
+              <View style={styles.customControls}>
+                {prefs.customReminderEnabled ? (
+                  <TouchableOpacity
+                    onPress={openPicker}
+                    style={[styles.timePill, { backgroundColor: colors.background }]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Custom reminder time ${formatDisplayTime(prefs.customReminderTime)}`}
+                    hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+                  >
+                    <Text style={[type.caption, { color: colors.text }]}>
+                      {formatDisplayTime(prefs.customReminderTime)}
+                    </Text>
+                  </TouchableOpacity>
+                ) : null}
+                <Switch
+                  value={prefs.customReminderEnabled}
+                  onValueChange={toggleCustom}
+                  trackColor={{ false: colors.control, true: colors.primary }}
+                />
               </View>
-              <Ionicons name="chevron-forward" size={20} color={colors.secondary} />
-            </TouchableOpacity>
-          )}
-        </>
-      )}
+            }
+          />
+        ) : null}
+      </SettingsCard>
 
       {showTimePicker && (
         Platform.OS === 'ios' ? (
@@ -198,9 +172,9 @@ export default function ReminderSettings() {
             <View style={styles.modalOverlay}>
               <View style={[styles.timePickerModal, { backgroundColor: colors.card }]}>
                 <View style={styles.timePickerHeader}>
-                  <Text style={[styles.modalTitle, { color: colors.text }]}>Select Time</Text>
+                  <Text style={[type.sectionHeading, { color: colors.text }]}>Select Time</Text>
                   <TouchableOpacity onPress={closePicker} style={styles.closeButton}>
-                    <Text style={[styles.closeButtonText, { color: colors.primary }]}>Done</Text>
+                    <Text style={[type.rowLabel, { color: colors.primary }]}>Done</Text>
                   </TouchableOpacity>
                 </View>
                 <DateTimePicker
@@ -236,59 +210,25 @@ export default function ReminderSettings() {
 
 const styles = StyleSheet.create({
   section: {
-    padding: 16,
+    paddingHorizontal: 16,
+    paddingBottom: 20,
   },
-  sectionTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    marginBottom: 16,
+  groupLabel: {
+    marginBottom: 8,
+    paddingHorizontal: 6,
   },
-  settingItem: {
+  customControls: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 16,
-    borderRadius: 8,
-    marginBottom: 12,
+    gap: 8,
+    flexShrink: 0,
   },
-  infoCard: {
-    padding: 16,
-    borderRadius: 8,
-    marginBottom: 12,
-  },
-  settingInfo: {
-    flex: 1,
-    marginRight: 16,
-  },
-  settingTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    marginBottom: 4,
-  },
-  settingDescription: {
-    fontSize: 14,
-  },
-  nudgeLine: {
-    fontSize: 14,
-    marginTop: 6,
-  },
-  nudgeNote: {
-    fontSize: 13,
-    marginTop: 10,
-  },
-  settingText: {
-    fontSize: 16,
-    marginLeft: 8,
-  },
-  timePickerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 4,
-  },
-  timeDisplay: {
-    fontSize: 16,
-    fontWeight: '600',
-    marginTop: 4,
+  timePill: {
+    minHeight: 32,
+    borderRadius: 99,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    justifyContent: 'center',
   },
   modalOverlay: {
     flex: 1,
@@ -298,7 +238,7 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   timePickerModal: {
-    borderRadius: 16,
+    borderRadius: 20,
     padding: 20,
     width: '100%',
     maxWidth: 400,
@@ -309,15 +249,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 16,
   },
-  modalTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
-  },
   closeButton: {
+    minHeight: 44,
+    minWidth: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
     padding: 8,
-  },
-  closeButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
   },
 });

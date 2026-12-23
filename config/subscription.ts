@@ -17,7 +17,7 @@ export function canAddHabit(isPro: boolean, habitCount: number, isAdmin = false)
 export const HABIT_LIMIT_TITLE = 'Habit limit reached';
 
 export const HABIT_LIMIT_MESSAGE =
-  `Free accounts can track up to ${FREE_HABIT_LIMIT} habits. Upgrade to Pro for unlimited habits. ` +
+  `Free accounts can track up to ${FREE_HABIT_LIMIT} habits. Upgrade to Premium for unlimited habits. ` +
   'If you already subscribed, restore the purchase in Settings.';
 
 /**

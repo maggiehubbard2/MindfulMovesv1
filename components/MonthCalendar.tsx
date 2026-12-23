@@ -1,3 +1,4 @@
+import { type } from '@/constants/typography';
 import { useHabits } from '@/context/HabitsContext';
 import { useTheme } from '@/context/ThemeContext';
 import { getMonthDates } from '@/utils/calendarUtils';
@@ -15,6 +16,7 @@ export default function MonthCalendar({ onDatePress }: MonthCalendarProps) {
   const { colors } = useTheme();
   const { habits } = useHabits();
   const [currentDate, setCurrentDate] = useState(new Date());
+  const [gridWidth, setGridWidth] = useState(0);
   
   const displayedYear = currentDate.getFullYear();
   const displayedMonth = currentDate.getMonth() + 1; // getMonth() returns 0-11
@@ -30,7 +32,9 @@ export default function MonthCalendar({ onDatePress }: MonthCalendarProps) {
     'July', 'August', 'September', 'October', 'November', 'December'
   ];
   
-  const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const dayLetters = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+  const cellWidth = gridWidth > 0 ? gridWidth / 7 : 44;
+  const circleSize = Math.min(44, Math.max(28, cellWidth - 6));
   
   const navigateMonth = (direction: 'prev' | 'next') => {
     const newDate = new Date(currentDate);
@@ -53,6 +57,14 @@ export default function MonthCalendar({ onDatePress }: MonthCalendarProps) {
            date.getMonth() === today.getMonth() && 
            date.getFullYear() === today.getFullYear();
   };
+
+  const isFutureDate = (date: Date) => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const target = new Date(date);
+    target.setHours(0, 0, 0, 0);
+    return target.getTime() > today.getTime();
+  };
   
   const getCompletionPercentage = useCallback((date: Date) => {
     // Only show progress for dates in the displayed month
@@ -61,137 +73,177 @@ export default function MonthCalendar({ onDatePress }: MonthCalendarProps) {
     return getHabitCompletionForDate(habits, date);
   }, [habits, displayedYear, displayedMonth]);
 
+  const formatDayAccessibilityLabel = (date: Date, percentage: number, inMonth: boolean) => {
+    const dateLabel = date.toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
+    if (!inMonth) return dateLabel;
+    return `${dateLabel}, ${Math.round(percentage)} percent done`;
+  };
+
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
+      {/* Month Stats */}
+      <View style={styles.statsContainer}>
+        <View style={styles.statItem}>
+          <Text style={[type.calendarStat, { color: colors.text }]}>
+            {Math.round(monthStats.averageCompletion)}%
+          </Text>
+          <Text style={[type.caption, { color: colors.textMuted }]}>
+            Average
+          </Text>
+        </View>
+        <View style={styles.statItem}>
+          <Text style={[type.calendarStat, { color: colors.text }]}>
+            {Math.round(monthStats.bestDay)}%
+          </Text>
+          <Text style={[type.caption, { color: colors.textMuted }]}>
+            Best day
+          </Text>
+        </View>
+        <View style={styles.statItem}>
+          <Text style={[type.calendarStat, { color: colors.text }]}>
+            {monthStats.totalHabits}
+          </Text>
+          <Text style={[type.caption, { color: colors.textMuted }]}>
+            Habits
+          </Text>
+        </View>
+        <View style={styles.statItem}>
+          <Text style={[type.calendarStat, { color: colors.text }]}>
+            {monthStats.daysWithData}
+          </Text>
+          <Text style={[type.caption, { color: colors.textMuted }]}>
+            Active days
+          </Text>
+        </View>
+      </View>
+
+      <View style={[styles.divider, { backgroundColor: colors.hairline }]} />
+
       {/* Header */}
-      <View style={[styles.header, { backgroundColor: colors.card }]}>
+      <View style={styles.header}>
         <TouchableOpacity 
           style={styles.navButton}
           onPress={() => navigateMonth('prev')}
+          accessibilityRole="button"
+          accessibilityLabel="Previous month"
         >
-          <Ionicons name="chevron-back" size={24} color={colors.primary} />
+          <Ionicons name="chevron-back" size={22} color={colors.textMuted} />
         </TouchableOpacity>
         
-        <Text style={[styles.monthTitle, { color: colors.text }]}>
+        <Text style={[type.monthName, { color: colors.text }]}>
           {monthNames[displayedMonth - 1]} {displayedYear}
         </Text>
         
         <TouchableOpacity 
           style={styles.navButton}
           onPress={() => navigateMonth('next')}
+          accessibilityRole="button"
+          accessibilityLabel="Next month"
         >
-          <Ionicons name="chevron-forward" size={24} color={colors.primary} />
+          <Ionicons name="chevron-forward" size={22} color={colors.textMuted} />
         </TouchableOpacity>
-      </View>
-
-      {/* Month Stats */}
-      <View style={[styles.statsContainer, { backgroundColor: colors.card }]}>
-        <View style={styles.statItem}>
-          <Text style={[styles.statValue, { color: colors.primary }]}>
-            {Math.round(monthStats.averageCompletion)}%
-          </Text>
-          <Text style={[styles.statLabel, { color: colors.secondary }]}>
-            Average
-          </Text>
-        </View>
-        <View style={styles.statItem}>
-          <Text style={[styles.statValue, { color: colors.primary }]}>
-            {Math.round(monthStats.bestDay)}%
-          </Text>
-          <Text style={[styles.statLabel, { color: colors.secondary }]}>
-            Best Day
-          </Text>
-        </View>
-        <View style={styles.statItem}>
-          <Text style={[styles.statValue, { color: colors.primary }]}>
-            {monthStats.totalHabits}
-          </Text>
-          <Text style={[styles.statLabel, { color: colors.secondary }]}>
-            Habits
-          </Text>
-        </View>
-        <View style={styles.statItem}>
-          <Text style={[styles.statValue, { color: colors.primary }]}>
-            {monthStats.daysWithData}
-          </Text>
-          <Text style={[styles.statLabel, { color: colors.secondary }]}>
-            Active Days
-          </Text>
-        </View>
       </View>
 
       {/* Day Headers */}
       <View style={styles.dayHeaders}>
-        {dayNames.map(day => (
-          <Text key={day} style={[styles.dayHeader, { color: colors.secondary }]}>
+        {dayLetters.map((day, index) => (
+          <Text key={`${day}-${index}`} style={[type.caption, styles.dayHeader, { color: colors.textMuted }]}>
             {day}
           </Text>
         ))}
       </View>
 
       {/* Calendar Grid */}
-      <View style={styles.calendarGrid}>
+      <View
+        style={styles.calendarGrid}
+        onLayout={(event) => setGridWidth(event.nativeEvent.layout.width)}
+      >
         {monthDates.map((date, index) => {
           const percentage = getCompletionPercentage(date);
           const isDisplayedMonthDate = isDisplayedMonth(date);
           const isTodayDate = isToday(date);
+          const isFuture = isFutureDate(date);
+          const showRing = isDisplayedMonthDate && !isFuture;
+          const isComplete = percentage >= 100;
+          const trackColor = isTodayDate ? colors.primary : colors.hairline;
+          const progressColor = isTodayDate ? colors.primary : colors.text;
+          const fillColor = isTodayDate ? colors.primary : colors.text;
+          const labelColor = !isDisplayedMonthDate || isFuture
+            ? colors.textMuted
+            : isComplete
+              ? (isTodayDate ? colors.onAccent : colors.background)
+              : isTodayDate
+                ? colors.primary
+                : colors.text;
           
           return (
             <TouchableOpacity
               key={index}
-              style={[
-                styles.dateCell,
-                { 
-                  backgroundColor: isDisplayedMonthDate ? 'transparent' : colors.background,
-                  borderColor: colors.border,
-                },
-                isTodayDate && { backgroundColor: colors.primary + '20' }
-              ]}
+              style={styles.dateCell}
               onPress={() => isDisplayedMonthDate && onDatePress?.(date)}
               disabled={!isDisplayedMonthDate}
+              accessibilityRole="button"
+              accessibilityLabel={formatDayAccessibilityLabel(date, percentage, isDisplayedMonthDate)}
+              accessibilityState={{ disabled: !isDisplayedMonthDate }}
             >
-              <Text style={[
-                styles.dateText,
-                { 
-                  color: isDisplayedMonthDate ? colors.text : colors.secondary,
-                  fontWeight: isTodayDate ? 'bold' : 'normal'
-                }
-              ]}>
-                {date.getDate()}
-              </Text>
-              
-              {isDisplayedMonthDate && (
-                <ProgressCircle
-                  percentage={percentage}
-                  size={28}
-                  strokeWidth={2}
-                />
-              )}
+              <ProgressCircle
+                percentage={showRing ? percentage : 0}
+                size={circleSize}
+                strokeWidth={3}
+                trackColor={trackColor}
+                progressColor={progressColor}
+                fillColor={showRing && isComplete ? fillColor : undefined}
+                label={date.getDate()}
+                labelColor={labelColor}
+                showRing={showRing}
+              />
             </TouchableOpacity>
           );
         })}
       </View>
 
       {/* Legend */}
-      <View style={[styles.legend, { backgroundColor: colors.card }]}>
-        <Text style={[styles.legendTitle, { color: colors.text }]}>Progress Legend</Text>
-        <View style={styles.legendItems}>
-          <View style={styles.legendItem}>
-            <ProgressCircle percentage={0} size={16} strokeWidth={2} />
-            <Text style={[styles.legendText, { color: colors.secondary }]}>0%</Text>
-          </View>
-          <View style={styles.legendItem}>
-            <ProgressCircle percentage={33} size={16} strokeWidth={2} />
-            <Text style={[styles.legendText, { color: colors.secondary }]}>33%</Text>
-          </View>
-          <View style={styles.legendItem}>
-            <ProgressCircle percentage={66} size={16} strokeWidth={2} />
-            <Text style={[styles.legendText, { color: colors.secondary }]}>66%</Text>
-          </View>
-          <View style={styles.legendItem}>
-            <ProgressCircle percentage={100} size={16} strokeWidth={2} />
-            <Text style={[styles.legendText, { color: colors.secondary }]}>100%</Text>
-          </View>
+      <View style={styles.legend}>
+        <View style={styles.legendItem}>
+          <ProgressCircle
+            percentage={0}
+            size={18}
+            strokeWidth={2}
+            trackColor={colors.hairline}
+            progressColor={colors.text}
+          />
+          <Text style={[type.caption, { color: colors.textMuted }]}>None</Text>
+        </View>
+        <View style={styles.legendItem}>
+          <ProgressCircle
+            percentage={50}
+            size={18}
+            strokeWidth={2}
+            trackColor={colors.hairline}
+            progressColor={colors.text}
+          />
+          <Text style={[type.caption, { color: colors.textMuted }]}>Some</Text>
+        </View>
+        <View style={styles.legendItem}>
+          <ProgressCircle
+            percentage={100}
+            size={18}
+            strokeWidth={2}
+            trackColor={colors.hairline}
+            progressColor={colors.text}
+            fillColor={colors.text}
+          />
+          <Text style={[type.caption, { color: colors.textMuted }]}>All done</Text>
+        </View>
+        <View style={styles.legendItem}>
+          <ProgressCircle
+            percentage={50}
+            size={18}
+            strokeWidth={2}
+            trackColor={colors.primary}
+            progressColor={colors.primary}
+          />
+          <Text style={[type.caption, { color: colors.textMuted }]}>Today</Text>
         </View>
       </View>
     </View>
@@ -206,45 +258,37 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(0, 0, 0, 0.1)',
+    paddingHorizontal: 8,
+    paddingVertical: 8,
   },
   navButton: {
-    padding: 8,
-  },
-  monthTitle: {
-    fontSize: 20,
-    fontWeight: '600',
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   statsContainer: {
     flexDirection: 'row',
     justifyContent: 'space-around',
-    padding: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(0, 0, 0, 0.1)',
+    paddingHorizontal: 16,
+    paddingBottom: 16,
   },
   statItem: {
     alignItems: 'center',
+    flex: 1,
   },
-  statValue: {
-    fontSize: 18,
-    fontWeight: 'bold',
-  },
-  statLabel: {
-    fontSize: 12,
-    marginTop: 2,
+  divider: {
+    height: 1,
+    marginHorizontal: 16,
   },
   dayHeaders: {
     flexDirection: 'row',
     paddingHorizontal: 8,
-    paddingVertical: 12,
+    paddingBottom: 8,
   },
   dayHeader: {
     flex: 1,
     textAlign: 'center',
-    fontSize: 14,
-    fontWeight: '600',
   },
   calendarGrid: {
     flexDirection: 'row',
@@ -252,38 +296,23 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   dateCell: {
-    width: '14.28%', // 100% / 7 days
-    aspectRatio: 1,
+    width: '14.28%',
+    minHeight: 44,
     justifyContent: 'center',
     alignItems: 'center',
-    borderWidth: 0.5,
-    position: 'relative',
-  },
-  dateText: {
-    fontSize: 14,
-    marginBottom: 4,
+    paddingVertical: 4,
   },
   legend: {
-    padding: 16,
-    marginTop: 16,
-    borderRadius: 8,
-    marginHorizontal: 16,
-  },
-  legendTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    marginBottom: 12,
-    textAlign: 'center',
-  },
-  legendItems: {
     flexDirection: 'row',
     justifyContent: 'space-around',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingTop: 20,
+    paddingBottom: 8,
   },
   legendItem: {
+    flexDirection: 'row',
     alignItems: 'center',
-  },
-  legendText: {
-    fontSize: 12,
-    marginTop: 4,
+    gap: 6,
   },
 });

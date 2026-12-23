@@ -8,7 +8,9 @@ import { useAppRefresh } from '@/hooks/useAppRefresh';
 import { useAppResumeAuth } from '@/hooks/useAppResumeAuth';
 import { useProAccentEnforcement } from '@/hooks/useProAccentEnforcement';
 import { useReminderSync } from '@/hooks/useReminderSync';
+import { fonts } from '@/constants/typography';
 import { getPostAuthHref } from '@/utils/authRoute';
+import { useFonts } from 'expo-font';
 import { Image } from 'expo-image';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -138,6 +140,8 @@ function RootLayoutNav() {
 }
 
 export default function RootLayout() {
+  useFonts(fonts);
+
   useEffect(() => {
     SplashScreen.preventAutoHideAsync();
     // Instant handoff into the white GIF overlay — no native fade flash.

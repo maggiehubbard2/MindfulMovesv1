@@ -62,7 +62,7 @@ export default function WelcomeBackCard() {
         accessibilityRole="button"
         accessibilityLabel="Let's make a move"
       >
-        <Text style={styles.primaryButtonText}>Let's make a move</Text>
+        <Text style={[styles.primaryButtonText, { color: colors.onAccent }]}>Let's make a move</Text>
       </TouchableOpacity>
       <TouchableOpacity
         style={styles.secondaryButton}
@@ -119,7 +119,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   primaryButtonText: {
-    color: 'white',
     fontSize: 17,
     fontWeight: '600',
   },

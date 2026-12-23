@@ -4,6 +4,8 @@ import ReminderCard from '@/components/ReminderCard';
 import ShareStreakScreen from '@/components/ShareStreakScreen';
 import WeeklyCalendar from '@/components/WeeklyCalendar';
 import WelcomeBackCard from '@/components/WelcomeBackCard';
+import ScreenTitle from '@/components/ui/ScreenTitle';
+import { type } from '@/constants/typography';
 import { useAuth } from '@/context/AuthContext';
 import { useHabits } from '@/context/HabitsContext';
 import { useTheme } from '@/context/ThemeContext';
@@ -98,13 +100,10 @@ export default function DashboardScreen() {
     greeting = 'Evening';
   }
 
-  const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-  const currentDayName = dayNames[today.getDay()];
   const formattedDate = today.toLocaleDateString('en-US', { 
     weekday: 'long', 
     day: 'numeric', 
     month: 'long', 
-    year: 'numeric' 
   });
 
   const handleDatePress = (date: Date) => {
@@ -156,26 +155,37 @@ export default function DashboardScreen() {
             />
           }
         >
+          <View style={styles.content}>
           {/* Header with Greeting and Profile */}
           <View style={styles.topHeader}>
             <View style={styles.greetingContainer}>
-                <Text style={[styles.greeting, { color: colors.text }]}>
+              <ScreenTitle
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.6}
+              >
                 {greeting}, {userProfile?.firstName || 'there'}
+              </ScreenTitle>
+              <View style={styles.dateRow}>
+                <Text style={[type.dateLine, { color: colors.textMuted }]}>
+                  {formattedDate}
+                </Text>
                 {!isDemoMode() && userProfile?.isAdmin && (
-                  <Text style={styles.adminTag}> (admin)</Text>
+                  <View style={[styles.adminPill, { borderColor: colors.hairline }]}>
+                    <Text style={[type.caption, { color: colors.textMuted }]}>Admin</Text>
+                  </View>
                 )}
-              </Text>
-              <Text style={[styles.dateText, { color: colors.secondary }]}>
-                {formattedDate}
-              </Text>
+              </View>
             </View>
             {/* Profile Picture Placeholder */}
             <TouchableOpacity
-              style={[styles.avatarPlaceholder, { backgroundColor: colors.primary + '20' }]}
+              style={[styles.avatarPlaceholder, { backgroundColor: colors.card }]}
               onPress={() => router.push('/(tabs)/settings')}
               activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel="Open settings"
             >
-              <Ionicons name="person" size={24} color={colors.primary} />
+              <Ionicons name="person-outline" size={22} color={colors.text} />
             </TouchableOpacity>
           </View>
 
@@ -190,18 +200,20 @@ export default function DashboardScreen() {
           {/* Daily Routine List */}
           <DailyHabitList onHabitToggle={handleHabitToggle} />
 
-          {/* Floating Action Button */}
           <TouchableOpacity
-            style={[styles.fab, { backgroundColor: colors.primary }]}
+            style={styles.addHabitRow}
             onPress={async () => {
               if (await ensureCanAddHabit()) {
                 router.push('/addhabit');
               }
             }}
-            activeOpacity={0.8}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel="Add habit"
           >
-            <Ionicons name="add" size={28} color="white" />
+            <Text style={[type.rowLabel, { color: colors.textMuted }]}>+ Add habit</Text>
           </TouchableOpacity>
+          </View>
         </ScrollView>
       </SafeAreaView>
       
@@ -236,58 +248,52 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingBottom: 100, // Space for FAB
+    paddingBottom: 100,
+    alignItems: 'center',
+  },
+  content: {
+    width: '100%',
+    maxWidth: 640,
   },
   topHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    paddingHorizontal: 20,
+    paddingHorizontal: 22,
     paddingTop: 8,
     paddingBottom: 16,
   },
   greetingContainer: {
     flex: 1,
+    paddingRight: 12,
   },
-  greeting: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    marginBottom: 4,
-  },  
-  adminTag: {
-  fontSize: 10,        
-  color: 'red',
-  marginLeft: 4,       
-  fontWeight: '600',
+  dateRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 4,
   },
-  dateText: {
-    fontSize: 14,
+  adminPill: {
+    borderWidth: 1,
+    borderRadius: 99,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
   },
   avatarPlaceholder: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
-    marginLeft: 16,
+    marginLeft: 8,
   },
-  fab: {
-    position: 'absolute',
-    right: 20,
-    bottom: 90, // Above tab bar
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    justifyContent: 'center',
+  addHabitRow: {
+    minHeight: 44,
+    marginHorizontal: 16,
+    marginTop: 4,
+    marginBottom: 8,
     alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 4,
-    },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 8,
-    zIndex: 1000,
+    justifyContent: 'center',
   },
 });
